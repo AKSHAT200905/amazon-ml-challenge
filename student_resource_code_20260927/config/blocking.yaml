@@ -1,0 +1,57 @@
+# Blocking configuration (CONTRACTS.md layout: config/blocking.yaml).
+#
+# This file did not exist until E5-fast -- TFIDF_TOP_K / TFIDF_FLOOR / max_df
+# were hardcoded constants in src/blocking.py, which experiments/experiment_log.md
+# E2-diag flagged as a CONTRACTS.md gap. Values below are the module defaults,
+# so behaviour is unchanged unless they are edited here.
+
+channels: [c1, c2]          # c3 available but off: it roughly doubles C2's cost
+                            # for a channel highly correlated with it (same
+                            # trigram space, name_norm + addr_norm concatenated).
+
+tfidf:
+  analyzer: char_wb
+  ngram_range: [3, 3]
+  top_k: 25                 # candidates kept per S1 per channel per target source
+  floor: 0.2                # cosine floor; a POST-computation output filter,
+                            # not a pruning mechanism -- E2-diag Step 1 measured
+                            # wall time flat across floor 0.0/0.2/0.5, so raising
+                            # it shrinks output but never saves compute.
+
+  # THE speed/recall lever, and the reason E2 never finished at full scale.
+  # Measured on a 15,000-S1 US slice vs the full unsampled S2 US corpus
+  # (experiments/experiment_log.md E2-diag Step 3, E2-diag-2, E2-diag-3):
+  #
+  #   max_df   matmul    C2 pair recall   note
+  #   1.0      161.4s    0.7346           true no-pruning baseline
+  #   0.5      158.2s    0.7346           shipped default -- prunes ~nothing
+  #   0.01      16.4s    0.6075           9.6x faster, -17% absolute recall
+  #
+  # 0.5 is effectively a no-op: almost no trigram appears in >50% of documents.
+  # Extrapolating 158.2s to the full 1.32M-row US S1 partition is ~3.9 HOURS for
+  # one of four matmuls, which is exactly why the full-scale E2 run never landed.
+  # 0.01 is the only tested setting that makes a full pass affordable. Its recall
+  # cost is real and uniform (~20-24% relative, same for short and long names,
+  # same in US and India) -- accepted deliberately here to get a working C2 at
+  # all, not because the cost was argued away. Rejected alternatives: 4-grams
+  # (worse on BOTH speed and recall) and a rare-trigram two-stage pre-screen
+  # (recall collapsed to ~0.004 -- short business names are dominated by common
+  # substrings). Revisit with an intermediate value (0.05-0.1) if time allows.
+  max_df: 0.01
+
+  # Guards against small-corpus pruning wiping the vocabulary ("After pruning,
+  # no terms remain") in tests/test_blocking.py's tiny synthetic fixtures.
+  max_df_min_corpus: 1000
+
+matmul:
+  s1_batch: 150000          # S1-side rows per sp_matmul_topn call
+  threads: 10               # fixed: -1 oversubscribed to ~63 threads on 16 cores
+
+caps:
+  max_key_group_size: 3000  # C1: drop non-discriminative exact keys
+  max_candidates_per_s1: 60 # final union cap, applied by best_rank so an
+                            # exact-key (C1) match can never be evicted
+
+# NOT tuned, and deliberately so: this is the "make C2 exist" configuration, not
+# an E5 sweep. Blocking recall is a hard ceiling on final recall (GUIDELINES.md sec.3),
+# so these values decide the ceiling every later stage works under.

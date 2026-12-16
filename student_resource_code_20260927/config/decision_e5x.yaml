@@ -1,0 +1,75 @@
+exp: E5X
+t1: 0.725
+t2: 0.725
+gate_enabled: false
+g: null
+exclusivity_enabled: false
+block_run: e5s
+feature_cols:
+- name_ratio
+- name_ratio_ascii
+- name_token_sort_ratio
+- name_token_set_ratio
+- name_partial_ratio
+- name_jaro_winkler
+- name_core_ratio
+- name_core_exact
+- name_token_jaccard
+- name_idf_overlap
+- max_idf_unshared_token
+- addr_ratio
+- addr_token_set_ratio
+- addr_partial_ratio
+- addr_token_jaccard
+- addr_idf_overlap
+- housenum_state
+- postcode_state
+- numeric_jaccard
+- name_tokens_in_other_addr
+- other_name_tokens_in_s1_addr
+- emb_name_cos
+- emb_addr_cos
+- name_missing_s1
+- name_missing_other
+- addr_missing_s1
+- addr_missing_other
+- name_len_ratio
+- addr_len_ratio
+- cross_script
+- target_is_s2
+- country_agree
+- country_missing
+- ch_c1
+- ch_c2
+- ch_c3
+- ch_c4
+- ch_c5
+- ch_c6
+- rank_c2
+- score_c2
+- rank_c3
+- score_c3
+- rank_c4
+- rank_c5
+- score_c5
+- rank_c6
+- score_c6
+- n_channels
+- gap_to_best_same_source
+- candidates_for_s1
+- chain_density
+- ch_c1b
+- ch_c6x
+- ch_c7
+- is_extra
+- rank_c6x
+- score_c6x
+- rank_c7
+- score_c7
+tuned_on:
+  sample_n: 300000
+  n_eval_s1: 300000
+  oof_file: cache/train/oof_e5x.parquet
+  macro_f0_5: 0.958646
+  fold_std: 0.000591
+  oracle_f0_5: 0.995173

@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Entity Resolution — Technical Document · Team DeBerta</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --ink:#1b2330; --muted:#5b6778; --line:#e2e6ec; --soft:#eef2f7;
+  --accent:#2457d6; --accent-2:#0e8a7a; --accent-soft:#e8efff; --warn:#b26a00; --warn-soft:#fff4e0;
+  --ok:#137a3d; --ok-soft:#e5f5eb; --bad:#b3261e; --bad-soft:#fdecea; --future:#5b3fc4; --future-soft:#efeafd;
+  --code:#f1f3f6; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+  --sidebar:280px; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f141b; --panel:#161d27; --ink:#e6ebf2; --muted:#9aa7b8; --line:#273243; --soft:#1c2533;
+  --accent:#7aa2ff; --accent-2:#3cc7b4; --accent-soft:#1d2a47; --warn:#f0b35a; --warn-soft:#3a2c14;
+  --ok:#5fd08b; --ok-soft:#15301f; --bad:#ff8a80; --bad-soft:#3a1a18; --future:#b39dff; --future-soft:#2a2346;
+  --code:#1c2533; --shadow:none;}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;font:15.5px/1.62 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+code,pre{font-family:var(--mono);font-size:.86em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px}
+pre{background:var(--code);padding:14px 16px;border-radius:8px;overflow:auto;border:1px solid var(--line);line-height:1.5}
+pre code{background:none;padding:0}
+/* layout */
+#sidebar{position:fixed;top:0;left:0;bottom:0;width:var(--sidebar);background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:20px 14px 40px;z-index:20;transition:transform .2s}
+#sidebar .brand{font-weight:700;font-size:15px;margin:0 8px 2px}
+#sidebar .sub{color:var(--muted);font-size:12.5px;margin:0 8px 16px}
+#sidebar nav a{display:block;padding:5px 10px;border-radius:6px;color:var(--ink);font-size:14px;line-height:1.35}
+#sidebar nav a.l2{padding-left:26px;font-size:13px;color:var(--muted)}
+#sidebar nav a:hover{background:var(--soft);text-decoration:none}
+#sidebar nav a.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+#sidebar .navgroup{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 10px 4px}
+main{margin-left:var(--sidebar);padding:34px 44px 90px;max-width:calc(1040px + var(--sidebar))}
+#menuBtn{display:none;position:fixed;top:12px;left:12px;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:14px;color:var(--ink);box-shadow:var(--shadow);cursor:pointer}
+@media (max-width:900px){
+  #sidebar{transform:translateX(-100%);box-shadow:0 0 30px rgba(0,0,0,.25)}
+  #sidebar.open{transform:none}
+  main{margin-left:0;padding:60px 18px 80px}
+  #menuBtn{display:block}
+}
+/* typography */
+h1{font-size:30px;line-height:1.2;margin:0 0 8px}
+h2{font-size:23px;margin:56px 0 12px;padding-top:8px;border-top:1px solid var(--line)}
+h2 .num{color:var(--accent);margin-right:8px}
+h3{font-size:18px;margin:30px 0 8px}
+h4{font-size:15.5px;margin:18px 0 6px}
+p{margin:8px 0 12px}
+.lead{font-size:17px;color:var(--muted);max-width:820px}
+.muted{color:var(--muted)} .small{font-size:13px}
+ul,ol{padding-left:22px} li{margin:3px 0}
+/* components */
+.hero{background:linear-gradient(135deg,var(--accent-soft),var(--panel));border:1px solid var(--line);border-radius:14px;padding:26px 28px;margin-bottom:10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:18px 0 6px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:var(--shadow)}
+.kpi b{display:block;font-size:22px;line-height:1.2}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.badge{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;vertical-align:middle;white-space:nowrap;border:1px solid transparent}
+.b-impl{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 25%,transparent)}
+.b-rej{background:var(--bad-soft);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 25%,transparent)}
+.b-future{background:var(--future-soft);color:var(--future);border-color:color-mix(in srgb,var(--future) 25%,transparent)}
+.b-est{background:var(--warn-soft);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 25%,transparent)}
+.b-persp{background:var(--soft);color:var(--muted);border-color:var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px;color:var(--muted);margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0;box-shadow:var(--shadow)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0}
+.callout.warn{border-color:var(--warn);background:var(--warn-soft)}
+.callout.ok{border-color:var(--ok);background:var(--ok-soft)}
+.tbl{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600;font-size:13px;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.hl td{background:var(--accent-soft);font-weight:600}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:12px 0;box-shadow:var(--shadow)}
+details>summary{cursor:pointer;list-style:none;padding:13px 16px;font-weight:600;display:flex;align-items:center;gap:10px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"▸";color:var(--accent);transition:transform .15s;display:inline-block}
+details[open]>summary::before{transform:rotate(90deg)}
+details>summary .stepno{background:var(--accent);color:#fff;border-radius:6px;font-size:12px;padding:1px 7px}
+details .body{padding:2px 18px 14px}
+.io{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
+.io>div{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:13.5px}
+.io>div b{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px}
+@media (max-width:700px){.io{grid-template-columns:1fr}}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;font-size:14px;margin:8px 0}
+.kv dt{color:var(--muted)} .kv dd{margin:0}
+@media (max-width:600px){.kv{grid-template-columns:1fr}}
+.ex{font-family:var(--mono);font-size:12.8px;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;line-height:1.55}
+.ex .y{color:var(--ok);font-weight:600} .ex .n{color:var(--bad)} .ex .c{color:var(--muted)}
+figure{margin:16px 0}
+figure .svgwrap{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;overflow-x:auto}
+figcaption{font-size:13px;color:var(--muted);margin-top:6px}
+svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.svg-box{fill:var(--panel);stroke:var(--line)}
+/* svg theme classes */
+.s-ink{fill:var(--ink)} .s-muted{fill:var(--muted)} .s-accent{fill:var(--accent)} .s-accent2{fill:var(--accent-2)}
+.s-panel{fill:var(--panel);stroke:var(--line);stroke-width:1.2}
+.s-soft{fill:var(--soft);stroke:var(--line);stroke-width:1}
+.s-acc-soft{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2}
+.s-ok-soft{fill:var(--ok-soft);stroke:var(--ok);stroke-width:1.2}
+.s-warn-soft{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.2}
+.s-bad-soft{fill:var(--bad-soft);stroke:var(--bad);stroke-width:1.2}
+.s-fut-soft{fill:var(--future-soft);stroke:var(--future);stroke-width:1.2}
+.s-line{stroke:var(--muted);stroke-width:1.4;fill:none}
+.s-grid{stroke:var(--line);stroke-width:1}
+.s-bar{fill:var(--accent)} .s-bar2{fill:var(--accent-2)} .s-barm{fill:var(--muted)}
+/* F calculator */
+.calc{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.calc label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.calc input{width:88px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-size:15px}
+.calc .out{font-size:20px;font-weight:700;padding:4px 12px;border-radius:8px;background:var(--accent-soft);color:var(--accent)}
+/* stepper */
+.stepper{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.stepper .track{display:flex;gap:4px;padding:12px;background:var(--soft);border-bottom:1px solid var(--line);overflow-x:auto}
+.stepper .track button{flex:1 0 auto;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.stepper .track button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.stepper .track button.done{color:var(--accent);border-color:var(--accent)}
+.stepper .pane{display:none;padding:16px 18px}
+.stepper .pane.on{display:block}
+.stepper .nav{display:flex;justify-content:space-between;padding:10px 18px 16px}
+.stepper .nav button{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 14px;border-radius:8px;cursor:pointer;font-size:14px}
+.stepper .nav button:disabled{opacity:.4;cursor:default}
+.tag{display:inline-block;font-size:11.5px;padding:0 6px;border-radius:4px;background:var(--soft);border:1px solid var(--line);margin:1px 2px;font-family:var(--mono)}
+.tag.on{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.yes{color:var(--ok);font-weight:600} .no{color:var(--bad);font-weight:600}
+.toplink{font-size:12.5px;float:right;margin-top:-4px}
+footer{margin-top:60px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<button id="menuBtn" aria-label="Open table of contents">☰ Contents</button>
+<aside id="sidebar">
+  <div class="brand">Business Entity Resolution</div>
+  <div class="sub">Team DeBerta · Amazon ML Challenge 2026</div>
+  <nav id="toc">
+    <div class="navgroup">Story</div>
+    <a href="#overview">Overview</a>
+    <a href="#problem">1 · Problem</a>
+    <a href="#understanding">2 · Problem understanding</a>
+    <a href="#alternatives">3 · Solutions considered</a>
+    <a href="#why">4 · Why this solution</a>
+    <div class="navgroup">System</div>
+    <a href="#architecture">5 · Architecture</a>
+    <a href="#pipeline">6 · End-to-end pipeline</a>
+    <a class="l2" href="#s-norm">6.1 Normalization</a>
+    <a class="l2" href="#s-folds">6.2 Validation design</a>
+    <a class="l2" href="#s-embed">6.3 Embeddings</a>
+    <a class="l2" href="#s-block">6.4 Candidate generation</a>
+    <a class="l2" href="#s-feat">6.5 Pair features</a>
+    <a class="l2" href="#s-stage1">6.6 Stage-1 model</a>
+    <a class="l2" href="#s-tc">6.7 Target competition</a>
+    <a class="l2" href="#s-ce">6.8 Cross-encoders</a>
+    <a class="l2" href="#s-band">6.9 Band model</a>
+    <a class="l2" href="#s-decide">6.10 Decision rule</a>
+    <a class="l2" href="#s-post">6.11 Post-processing</a>
+    <a class="l2" href="#s-out">6.12 Outputs &amp; validation</a>
+    <a href="#results">7 · Results</a>
+    <a href="#stack">8 · Technology stack</a>
+    <a href="#aiml">9 · AI/ML components</a>
+    <div class="navgroup">Perspective</div>
+    <a href="#product">10 · Product perspective</a>
+    <a href="#limitations">11 · Limitations</a>
+    <a href="#future">12 · Future improvements</a>
+    <a href="#walkthrough">13 · Full walkthrough</a>
+    <a href="#appendix">Appendix</a>
+  </nav>
+</aside>
+
+<main>
+<!-- ============================ OVERVIEW ============================ -->
+<section id="overview">
+  <div class="hero">
+    <h1>Business Entity Resolution across Three Noisy Sources</h1>
+    <p class="lead">For every business in a clean reference source, find all of its copies (zero, one or many) in two independent, noisy sources. The countries are US and India in training, and France appears only in the test set. Our system retrieves about 132 candidates per business through seven complementary channels. A gradient-boosted model scores every candidate, and fine-tuned multilingual cross-encoders re-judge only the ~2% of pairs the cheap model is unsure about. Label-free structural checks then protect precision.</p>
+    <div class="kpis">
+      <div class="kpi"><b>1,732,544</b><span>test reference entities (S1) resolved</span></div>
+      <div class="kpi"><b>228.4 M</b><span>candidate pairs scored on test</span></div>
+      <div class="kpi"><b>0.9847</b><span>out-of-fold macro F<sub>0.5</sub> (300K S1)</span></div>
+      <div class="kpi"><b>0.9853</b><span>test-like hold-out F<sub>0.5</sub> (600K fresh S1)</span></div>
+      <div class="kpi"><b>0.9805</b><span>public leaderboard (final submission)</span></div>
+    </div>
+    <div class="legend">Status labels used throughout:
+      <span class="badge b-impl">Implemented</span>
+      <span class="badge b-rej">Tested · rejected</span>
+      <span class="badge b-future">Proposed / future</span>
+      <span class="badge b-est">Estimate</span>
+      <span class="badge b-persp">Perspective (not built)</span>
+    </div>
+  </div>
+  <p class="small muted">Every metric in this document comes from our validation scripts, from the experiment log, or from leaderboard feedback. Figures derived by arithmetic are labelled <span class="badge b-est">Estimate</span>. Examples are real records from the provided train/test data.</p>
+</section>
+
+<!-- ============================ 1 PROBLEM ============================ -->
+<section id="problem">
+<h2><span class="num">1</span>Problem</h2>
+<p>Three sources describe businesses with the same four fields: <code>entity_id</code>, <code>business_name</code>, <code>business_address</code> and <code>country</code>. The ID prefix (<code>S1-</code>, <code>S2-</code>, <code>S3-</code>) is the only indicator of the source. <b>Source 1</b> is deduplicated and acts as the reference hub. <b>Sources 2 and 3</b> are independent and noisy, with no shared IDs. For every S1 entity we must output every matching S2/S3 record.</p>
+
+<div class="tbl"><table>
+<tr><th>Split</th><th class="num">Source 1 (reference)</th><th class="num">Source 2</th><th class="num">Source 3</th><th>Countries</th><th>Labels</th></tr>
+<tr><td>Train</td><td class="num">2,206,821</td><td class="num">5,034,616</td><td class="num">5,285,603</td><td>US, India</td><td><code>train_ground_truth.tsv</code> (S1 → comma list; empty = no match)</td></tr>
+<tr><td>Test</td><td class="num">1,732,544</td><td class="num">4,887,273</td><td class="num">5,082,316</td><td>US, India, <b>France</b> (~15% of each source; unseen in train)</td><td>—</td></tr>
+</table></div>
+<p class="small muted">Test S1 by country: India 809,986 · US 663,106 · France 259,452. Part of the Indian test subset uses Devanagari and other Indic scripts.</p>
+
+<h3>The metric: per-entity F<sub>0.5</sub>, macro-averaged</h3>
+<div class="grid2">
+<div class="card">
+<p style="font-size:18px;text-align:center;margin:6px 0 10px">F<sub>0.5</sub> = 1.25·P·R / (0.25·P + R)</p>
+<p class="small">Computed <b>per S1 entity</b> and then averaged, so every entity counts once. Precision weighs twice as much as recall. A true singleton (no copies anywhere) scores 1.0 if we predict nothing and <b>0.0</b> if we predict anything.</p>
+<div class="tbl"><table>
+<tr><th>True set</th><th>Predicted</th><th class="num">Entity score</th></tr>
+<tr><td>∅ (singleton)</td><td>∅</td><td class="num">1.000</td></tr>
+<tr><td>∅ (singleton)</td><td>{x}</td><td class="num">0.000</td></tr>
+<tr><td>{a}</td><td>{a}</td><td class="num">1.000</td></tr>
+<tr><td>{a}</td><td>{a, x}</td><td class="num">0.556</td></tr>
+<tr><td>{a, b}</td><td>{a}</td><td class="num">0.833</td></tr>
+<tr><td>{a, b}</td><td>{a, b, x}</td><td class="num">0.714</td></tr>
+<tr><td>{a}</td><td>{x}</td><td class="num">0.000</td></tr>
+</table></div>
+</div>
+<div class="card">
+<h4 style="margin-top:0">Try it: one entity's score</h4>
+<p class="small muted">Enter the counts for a single S1 entity.</p>
+<div class="calc">
+  <label>correct matches (TP)<input id="cTP" type="number" min="0" value="2"></label>
+  <label>wrong matches (FP)<input id="cFP" type="number" min="0" value="1"></label>
+  <label>missed copies (FN)<input id="cFN" type="number" min="0" value="0"></label>
+  <div class="out" id="cOut">0.714</div>
+</div>
+<p class="small" id="cNote" style="margin-top:10px"></p>
+<div class="callout" style="margin-bottom:0"><b>Key asymmetry.</b> One wrong extra match costs far more (1.0 → 0.556) than one missed extra copy (1.0 → 0.833). So the system should be confident before it adds a match, and it should abstain when unsure.</div>
+</div>
+</div>
+
+<h3>Hard constraints</h3>
+<ul>
+<li><b>No external lookups:</b> no entity-resolution APIs, registries, geocoding or internet data. Only the provided files and local computation.</li>
+<li><b>Models:</b> MIT or Apache-2.0 licence, ≤ 8B parameters.</li>
+<li><b>Outputs:</b> <code>matching_results.tsv</code> (scored) and <code>candidate_pairs.tsv</code> (audited). The candidate file must be the exact final candidate set fed to the model, and every predicted ID must appear in it.</li>
+<li><b>Submissions:</b> a small daily quota. The public leaderboard is a live subset; the private leaderboard decides rank.</li>
+</ul>
+</section>
+
+<!-- ============================ 2 UNDERSTANDING ============================ -->
+<section id="understanding">
+<h2><span class="num">2</span>Problem understanding</h2>
+<p>This is <b>set prediction per reference entity</b>, not plain pair classification. A pair classifier is only the scoring engine. The score is decided by how pair probabilities become per-entity sets. Exploratory analysis of the training labels gave the structural facts that shaped the design.</p>
+<div class="grid3">
+  <div class="card"><b style="font-size:20px">5.6%</b><br><span class="muted small">of train S1 entities are singletons (no copy anywhere). Each false positive on them scores 0.</span></div>
+  <div class="card"><b style="font-size:20px">~3.5</b><br><span class="muted small">true copies per matched S1 on average; about half have 2+ copies in the <i>same</i> source.</span></div>
+  <div class="card"><b style="font-size:20px">85%</b><br><span class="muted small">of matched S1 have copies in <i>both</i> S2 and S3, so one-winner rules are wrong.</span></div>
+  <div class="card"><b style="font-size:20px">0 / 7.64M</b><br><span class="muted small">labelled target records belong to more than one S1. Each S2/S3 record has at most one owner, a fact the system exploits.</span></div>
+</div>
+
+<h3>Noise catalogue (real examples from the provided data)</h3>
+<div class="tbl"><table>
+<tr><th>Pattern</th><th>Reference (S1)</th><th>Copy in S2 / S3</th></tr>
+<tr><td>Typos, accents, abbreviations</td><td>Harkins Cornerstone Neighborhood LLC · <i>AR, 19842 Robinwood Lane, Mabelvale</i></td><td>Harkins Cornresone Neighborhood LLC · <i>19842 Robinwood Ln, Mabelvale, Arkansas</i><br>Harkins Córnerstone Neighborhood LLC · <i>19842 Robnwood Ln, …</i></td></tr>
+<tr><td>DBA / trade names, reordering</td><td>Davis, Anissa, D.O. · <i>5039 Yearly Drive, Fl 1, Olympia, WA</i></td><td>Arcverasol dba Davis, Anissa, D.O. · <i>same address</i><br>Davis, D.O. Anissa, · <i>(address missing)</i></td></tr>
+<tr><td>Cross-script names (India)</td><td>Life Agro · <i>Tc 1/3519 (Kpii/884), Karthika, East Street, … Kerala</i></td><td>ലൈഫ് അഗ്രോ (Malayalam) · <i>same address</i><br>M/s Life Agro LLP · <i>Tc C-1/3519 …, Keralam</i></td></tr>
+<tr><td>Cross-script + legal form</td><td>Ram Industries Pvt Ltd · <i>901/ I, 9Th Floor, Kataria Arcade, … Gujarat</i></td><td>રામ ઇન્ડસ્ટ્રીઝ પ્રા. લિ. (Gujarati) · <i>901/ I, Ahmedabad, Ahmadabad City, ગુજરાત</i><br>M/s Ram Pvt Industries [Ltd]</td></tr>
+<tr><td>France (test only)</td><td>KZ Sportive · <i>76 Rue du Bois, Tourcoing, Hauts-de-France</i></td><td>KZ Sportive SCI · <i>76 R. DU BOIS, TOURCOING, Nord</i><br>KZSPORTIVE.COM · KZ Spôrtive · <i>76 R Du Bois, Tourcoing</i></td></tr>
+<tr><td>Decoys that must <b>not</b> match</td><td>KZ Sportive · <i>76 Rue du Bois, Tourcoing</i></td><td>KZ Culture · <i>76 R. DU BOS, TOURCOING</i> (co-located, different business)<br>KI Sportive · <i>446 Boulevard de l'Égalité</i> (different address)</td></tr>
+</table></div>
+
+<h3>What this implies for the design</h3>
+<div class="grid2">
+<div class="card"><h4 style="margin-top:0">Decision layer</h4><ul class="small">
+<li>On a calibrated scale, predicting a first match pays off at p ≈ 0.5. An <i>additional</i> match needs p ≳ 0.73. Thresholds must therefore be rank-aware.</li>
+<li>Abstaining is a valid, often optimal answer, because it protects singletons.</li>
+<li>No one-to-one assignment and no "top-1 vs top-2 margin" rule, since true copies in S2 and S3 score alike.</li></ul></div>
+<div class="card"><h4 style="margin-top:0">Modelling</h4><ul class="small">
+<li><b>France is unseen</b>, so features describe <i>similarity</i>, never token identity or raw country. Only <code>country_agree</code> and <code>country_missing</code> are allowed.</li>
+<li><b>Scale</b>: 1.7M × 10M record pairs is impossible, so blocking is required. Blocking recall is a hard ceiling on recall.</li>
+<li><b>Scripts</b>: normalization must never destroy non-Latin text.</li></ul></div>
+</div>
+<div class="callout warn"><b>A bug found by error analysis.</b> A generic punctuation regex deleted Indic vowel signs (<code>राम मार्केटिंग</code> → <code>र म म र क ट ग</code>) and left the ASCII name empty for ~20% of Indian targets. The fix was Indic-safe normalization plus a transliteration table. It is a good example of why every normalization step keeps the raw field alongside.</div>
+</section>
+
+<!-- ============================ 3 ALTERNATIVES ============================ -->
+<section id="alternatives">
+<h2><span class="num">3</span>Solutions considered</h2>
+<p>We started from four independent research reports (R1–R4) and reconciled their claims against the metric and the data before building anything. The table shows each option, what we decided, and when that option would be the better choice.</p>
+<div class="tbl"><table>
+<tr><th>Approach</th><th>Status</th><th>Why / evidence</th><th>When it might be better</th></tr>
+<tr><td>Exact-key rules (normalized name)</td><td><span class="badge b-impl">Implemented</span> baseline + channel C1</td><td>Fast anchor, but misses most noisy copies. Kept as a retrieval channel.</td><td>Clean data with stable identifiers or names.</td></tr>
+<tr><td>Logistic regression on similarity features</td><td><span class="badge b-impl">Implemented</span> baseline (E3)</td><td>Leakage and sanity check. Superseded by LightGBM.</td><td>Very small data; needs full interpretability.</td></tr>
+<tr><td><b>Gradient-boosted trees (LightGBM)</b></td><td><span class="badge b-impl">Chosen</span></td><td>Tabular similarity scores with missing values and strong interactions (weak name plus exact house number). Fast on CPU at tens of millions of rows.</td><td>—</td></tr>
+<tr><td>Hungarian one-to-one assignment</td><td><span class="badge b-rej">Rejected</span></td><td>The task is one-to-many (85% of matched S1 have copies in both S2 and S3).</td><td>Truly one-to-one record linkage.</td></tr>
+<tr><td>Connected-components clustering</td><td><span class="badge b-rej">Rejected</span></td><td>S1 is already a deduplicated hub. Components chain errors and merge S1 entities.</td><td>Dirty deduplication with no reference hub.</td></tr>
+<tr><td>Reject top-1 if margin to top-2 is small</td><td><span class="badge b-rej">Rejected</span> as a rule</td><td>Destroys multi-copy entities and near-twins, where predicting both beats predicting neither.</td><td>Strict single-match tasks.</td></tr>
+<tr><td>Fellegi–Sunter / Splink</td><td><span class="badge b-rej">Not used</span></td><td>Labels are available, so supervised trees dominate.</td><td>No labels available.</td></tr>
+<tr><td>Country as a categorical feature (e.g. CatBoost)</td><td><span class="badge b-rej">Rejected</span></td><td>France is an unseen category at test, so tree routing on it would be arbitrary.</td><td>Closed-set countries.</td></tr>
+<tr><td>Random out-of-block negatives</td><td><span class="badge b-rej">Rejected</span></td><td>Never scored at inference. We train on the full blocked candidate set instead.</td><td>—</td></tr>
+<tr><td>Dense retrieval (multilingual encoder)</td><td><span class="badge b-impl">Implemented</span> as extra channels</td><td>Catches cross-script and trade-name copies with little character overlap.</td><td>—</td></tr>
+<tr><td>Cross-encoder on <i>all</i> candidates (Ditto-style)</td><td><span class="badge b-rej">Not used</span></td><td>228M pairs is far beyond the GPU budget. We apply it to the uncertain band only (4.84M pairs).</td><td>Small candidate sets or a large GPU budget.</td></tr>
+<tr><td>English-only encoders (MiniLM, bge-small-en)</td><td><span class="badge b-rej">Rejected</span></td><td>France and Indic scripts are in test, so only multilingual models were chosen.</td><td>English-only data.</td></tr>
+<tr><td>≤8B open LLM as a judge on a tiny band</td><td><span class="badge b-future">Future</span></td><td>Literature reports strong zero-shot matching; latency and calibration at this scale were untested.</td><td>Low volume, high-stakes review.</td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 4 WHY ============================ -->
+<section id="why">
+<h2><span class="num">4</span>Why we chose this solution, and what makes it different</h2>
+<p>The core decision was a <b>retrieve → score cheaply → re-judge only the uncertain → enforce structure</b> cascade. Each stage is justified by a measured bottleneck.</p>
+<div class="grid2">
+  <div class="card"><h4 style="margin-top:0">1 · Retrieval judged by what the metric can reach</h4><p class="small">Every blocking change was gated on the <i>oracle macro F<sub>0.5</sub></i>: the score a perfect classifier would get on the candidate set. Oracle progression: 0.946 → 0.982 (address channel) → 0.9939 (namesake-flood fix + legal-form fix) → 0.9965 (India channels).</p></div>
+  <div class="card"><h4 style="margin-top:0">2 · Selective exact keys</h4><p class="small">Exact name matches take rank 0 only when ≤ 5 records share the key in a source. Otherwise a generic name ("Nantes Comite SA" has 254 namesakes in French S1) would flood the 130-candidate budget.</p></div>
+  <div class="card"><h4 style="margin-top:0">3 · Heavy models only where they matter</h4><p class="small">Stage-1 LightGBM scores all 228.4M pairs. Only the 4.84M pairs (~2.1%) with p ∈ [0.02, 0.98] go to the cross-encoders and the band model. On validation, the band model reached AUC 0.992 on those pairs, against 0.924 for stage 1 alone.</p></div>
+  <div class="card"><h4 style="margin-top:0">4 · "Does this record fit someone else better?"</h4><p class="small">Because a record has at most one owner, we compute, for every S2/S3 record, its nearest S1 entities over the <i>whole</i> split. A lookalike that fits another S1 better is probably not our copy. This lifted OOF F<sub>0.5</sub> from 0.9822 to 0.9845.</p></div>
+  <div class="card"><h4 style="margin-top:0">5 · Label-free protection for the unseen country</h4><p class="small">French S1 come in same-name, same-city groups that differ only by street. A same-city namesake veto, per-record exclusivity with a cross-encoder choosing the owner, and a cross-encoder veto fixed this without any country rule. The CE veto gained +0.00088 on the leaderboard.</p></div>
+  <div class="card"><h4 style="margin-top:0">6 · A test-like hold-out, not just CV</h4><p class="small">600K train S1 never used in training were processed <i>exactly like test</i>, scored out-of-sample by the frozen stage-1 models. The current model scored 0.98505 there against 0.98447 out-of-fold, which confirmed the validation was honest.</p></div>
+</div>
+<div class="callout ok"><b>Engineering discipline as a differentiator.</b> S1-grouped folds, a 10% lockbox, cross-fitted supervised artifacts, and a written <i>keep rule</i>: a change is kept only if it gains more than 2× the fold standard deviation, with the same sign in ≥ 4 of 5 folds. We also recorded everything we rejected, with evidence (see <a href="#appendix">Appendix</a>).</div>
+</section>
+
+<!-- ============================ 5 ARCHITECTURE ============================ -->
+<section id="architecture">
+<h2><span class="num">5</span>Architecture</h2>
+<p>A batch, offline pipeline. Every stage writes a cached artifact (Parquet / NumPy) and resumes from checkpoints. CPU stages stream data in chunks; the GPU handles dense retrieval, top-K search, cross-encoders and tree scoring for inference.</p>
+<figure><div class="svgwrap">
+<svg viewBox="0 0 1000 690" width="100%" role="img" aria-label="System architecture diagram">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--muted)"/></marker></defs>
+  <!-- data -->
+  <text x="20" y="24" class="s-muted" font-size="12" font-weight="600">DATA</text>
+  <rect x="20" y="34" width="170" height="44" rx="8" class="s-soft"/><text x="105" y="61" text-anchor="middle" class="s-ink" font-size="13">S1 reference (TSV)</text>
+  <rect x="200" y="34" width="170" height="44" rx="8" class="s-soft"/><text x="285" y="61" text-anchor="middle" class="s-ink" font-size="13">S2 · S3 noisy (TSV)</text>
+  <rect x="380" y="34" width="170" height="44" rx="8" class="s-soft"/><text x="465" y="54" text-anchor="middle" class="s-ink" font-size="13">Ground truth</text><text x="465" y="70" text-anchor="middle" class="s-muted" font-size="11">train only</text>
+  <!-- prep -->
+  <text x="20" y="112" class="s-muted" font-size="12" font-weight="600">PREPARE</text>
+  <rect x="20" y="122" width="250" height="52" rx="8" class="s-acc-soft"/><text x="145" y="144" text-anchor="middle" class="s-ink" font-size="13" font-weight="600">Normalization</text><text x="145" y="161" text-anchor="middle" class="s-muted" font-size="11">raw + norm + ASCII + name_core, Indic-safe</text>
+  <rect x="290" y="122" width="250" height="52" rx="8" class="s-acc-soft"/><text x="415" y="144" text-anchor="middle" class="s-ink" font-size="13" font-weight="600">Embeddings (GPU)</text><text x="415" y="161" text-anchor="middle" class="s-muted" font-size="11">multilingual-e5-small → PCA-128</text>
+  <rect x="560" y="122" width="200" height="52" rx="8" class="s-soft"/><text x="660" y="144" text-anchor="middle" class="s-ink" font-size="13" font-weight="600">Folds + lockbox</text><text x="660" y="161" text-anchor="middle" class="s-muted" font-size="11">S1-grouped, stratified</text>
+  <rect x="780" y="122" width="200" height="52" rx="8" class="s-acc-soft"/><text x="880" y="144" text-anchor="middle" class="s-ink" font-size="13" font-weight="600">Target competition</text><text x="880" y="161" text-anchor="middle" class="s-muted" font-size="11">top-5 S1 per record (GPU)</text>
+  <!-- retrieval -->
+  <text x="20" y="208" class="s-muted" font-size="12" font-weight="600">RETRIEVE · per country × per target source</text>
+  <g font-size="11.5">
+  <rect x="20" y="218" width="130" height="40" rx="7" class="s-panel"/><text x="85" y="236" text-anchor="middle" class="s-ink">C1 exact core</text><text x="85" y="250" text-anchor="middle" class="s-muted" font-size="10">selective rank</text>
+  <rect x="158" y="218" width="130" height="40" rx="7" class="s-panel"/><text x="223" y="236" text-anchor="middle" class="s-ink">C2 name TF-IDF</text><text x="223" y="250" text-anchor="middle" class="s-muted" font-size="10">char 3-gram, top 25</text>
+  <rect x="296" y="218" width="130" height="40" rx="7" class="s-panel"/><text x="361" y="236" text-anchor="middle" class="s-ink">C3 name+addr</text><text x="361" y="250" text-anchor="middle" class="s-muted" font-size="10">TF-IDF, top 10</text>
+  <rect x="434" y="218" width="130" height="40" rx="7" class="s-panel"/><text x="499" y="236" text-anchor="middle" class="s-ink">C4 rare token</text><text x="499" y="250" text-anchor="middle" class="s-muted" font-size="10">+ postcode</text>
+  <rect x="572" y="218" width="130" height="40" rx="7" class="s-panel"/><text x="637" y="236" text-anchor="middle" class="s-ink">C5 address</text><text x="637" y="250" text-anchor="middle" class="s-muted" font-size="10">TF-IDF, top 25</text>
+  <rect x="710" y="218" width="130" height="40" rx="7" class="s-panel"/><text x="775" y="236" text-anchor="middle" class="s-ink">C6 dense e5</text><text x="775" y="250" text-anchor="middle" class="s-muted" font-size="10">cosine, top 10</text>
+  <rect x="848" y="218" width="132" height="40" rx="7" class="s-panel"/><text x="914" y="236" text-anchor="middle" class="s-ink">C1b · C7 · C6x</text><text x="914" y="250" text-anchor="middle" class="s-muted" font-size="10">cross-script extras</text>
+  </g>
+  <rect x="300" y="282" width="400" height="44" rx="8" class="s-acc-soft"/><text x="500" y="302" text-anchor="middle" class="s-ink" font-size="13" font-weight="600">Candidate union · ≤130 per S1 (+ extras)</text><text x="500" y="318" text-anchor="middle" class="s-muted" font-size="11">228.4M test pairs ≈ 132 per S1 · GPU top-K backend</text>
+  <line x1="500" y1="258" x2="500" y2="280" class="s-line" marker-end="url(#ar)"/>
+  <!-- score -->
+  <text x="20" y="358" class="s-muted" font-size="12" font-weight="600">SCORE</text>
+  <rect x="20" y="368" width="300" height="52" rx="8" class="s-panel"/><text x="170" y="390" text-anchor="middle" class="s-ink" font-size="13" font-weight="600">60 pair features</text><text x="170" y="407" text-anchor="middle" class="s-muted" font-size="11">name / address / numeric / semantic / retrieval</text>
+  <rect x="350" y="368" width="300" height="52" rx="8" class="s-acc-soft"/><text x="500" y="390" text-anchor="middle" class="s-ink" font-size="13" font-weight="600">Stage-1 LightGBM</text><text x="500" y="407" text-anchor="middle" class="s-muted" font-size="11">5 fold models (mean) + isotonic · GPU tree eval</text>
+  <line x1="320" y1="394" x2="348" y2="394" class="s-line" marker-end="url(#ar)"/>
+  <line x1="500" y1="326" x2="500" y2="366" class="s-line" marker-end="url(#ar)"/>
+  <!-- router -->
+  <rect x="680" y="368" width="300" height="52" rx="8" class="s-soft"/><text x="830" y="390" text-anchor="middle" class="s-ink" font-size="13" font-weight="600">Router on stage-1 p</text><text x="830" y="407" text-anchor="middle" class="s-muted" font-size="11">&lt;0.02 keep p · 0.02–0.98 → band · &gt;0.98 keep p</text>
+  <line x1="650" y1="394" x2="678" y2="394" class="s-line" marker-end="url(#ar)"/>
+  <!-- band -->
+  <text x="20" y="454" class="s-muted" font-size="12" font-weight="600">RE-JUDGE THE UNCERTAIN BAND · 4.84M test pairs</text>
+  <rect x="20" y="464" width="300" height="58" rx="8" class="s-acc-soft"/><text x="170" y="486" text-anchor="middle" class="s-ink" font-size="13" font-weight="600">Cross-encoders ×4 (GPU)</text><text x="170" y="503" text-anchor="middle" class="s-muted" font-size="11">mDeBERTa-v3-base · general A,B · band A2,B2</text>
+  <rect x="340" y="464" width="300" height="58" rx="8" class="s-panel"/><text x="490" y="486" text-anchor="middle" class="s-ink" font-size="13" font-weight="600">Context features</text><text x="490" y="503" text-anchor="middle" class="s-muted" font-size="11">sibling context (6) · target competition (6)</text>
+  <rect x="660" y="464" width="320" height="58" rx="8" class="s-acc-soft"/><text x="820" y="486" text-anchor="middle" class="s-ink" font-size="13" font-weight="600">Band LightGBM (3× training data)</text><text x="820" y="503" text-anchor="middle" class="s-muted" font-size="11">75 inputs → replaces p for band pairs</text>
+  <line x1="830" y1="420" x2="830" y2="462" class="s-line" marker-end="url(#ar)"/>
+  <line x1="320" y1="493" x2="338" y2="493" class="s-line" marker-end="url(#ar)"/>
+  <line x1="640" y1="493" x2="658" y2="493" class="s-line" marker-end="url(#ar)"/>
+  <!-- decide -->
+  <text x="20" y="556" class="s-muted" font-size="12" font-weight="600">DECIDE &amp; PROTECT PRECISION · label-free</text>
+  <g font-size="12">
+  <rect x="20" y="566" width="180" height="52" rx="8" class="s-ok-soft"/><text x="110" y="588" text-anchor="middle" class="s-ink" font-weight="600">Rank-aware rule</text><text x="110" y="605" text-anchor="middle" class="s-muted" font-size="11">t1 0.625 · t2 0.725</text>
+  <rect x="220" y="566" width="180" height="52" rx="8" class="s-ok-soft"/><text x="310" y="588" text-anchor="middle" class="s-ink" font-weight="600">Namesake veto</text><text x="310" y="605" text-anchor="middle" class="s-muted" font-size="11">same name + city, δ 0.05</text>
+  <rect x="420" y="566" width="180" height="52" rx="8" class="s-ok-soft"/><text x="510" y="588" text-anchor="middle" class="s-ink" font-weight="600">Exclusivity</text><text x="510" y="605" text-anchor="middle" class="s-muted" font-size="11">record → 1 owner (p + CE)</text>
+  <rect x="620" y="566" width="180" height="52" rx="8" class="s-ok-soft"/><text x="710" y="588" text-anchor="middle" class="s-ink" font-weight="600">CE veto</text><text x="710" y="605" text-anchor="middle" class="s-muted" font-size="11">drop if CE logit &lt; −4</text>
+  <rect x="820" y="566" width="160" height="52" rx="8" class="s-panel"/><text x="900" y="588" text-anchor="middle" class="s-ink" font-weight="600">TSV writer</text><text x="900" y="605" text-anchor="middle" class="s-muted" font-size="11">+ validator</text>
+  </g>
+  <line x1="820" y1="522" x2="110" y2="564" class="s-line" marker-end="url(#ar)"/>
+  <line x1="200" y1="592" x2="218" y2="592" class="s-line" marker-end="url(#ar)"/>
+  <line x1="400" y1="592" x2="418" y2="592" class="s-line" marker-end="url(#ar)"/>
+  <line x1="600" y1="592" x2="618" y2="592" class="s-line" marker-end="url(#ar)"/>
+  <line x1="800" y1="592" x2="818" y2="592" class="s-line" marker-end="url(#ar)"/>
+  <text x="20" y="652" class="s-muted" font-size="11.5">Side inputs: embeddings feed C6/C6x and two cosine features · target competition feeds the band model · cross-encoder scores are reused by exclusivity and the CE veto.</text>
+  <text x="20" y="672" class="s-muted" font-size="11.5">Outputs: matching_results.tsv (1,732,544 rows) · candidate_pairs.tsv (the exact final candidate set).</text>
+  <line x1="145" y1="78" x2="145" y2="120" class="s-line" marker-end="url(#ar)"/>
+  <line x1="285" y1="78" x2="285" y2="120" class="s-line" marker-end="url(#ar)"/>
+</svg></div>
+<figcaption>Figure 1 — Component architecture of the implemented system.</figcaption></figure>
+
+<h3>Data-volume funnel (test split)</h3>
+<figure><div class="svgwrap">
+<svg viewBox="0 0 1000 250" width="100%" role="img" aria-label="Data volume funnel">
+  <g font-size="12.5">
+  <rect x="10" y="30" width="180" height="170" rx="10" class="s-soft"/><text x="100" y="100" text-anchor="middle" class="s-ink" font-weight="700" font-size="20">11.7 M</text><text x="100" y="122" text-anchor="middle" class="s-muted">records (S1+S2+S3)</text>
+  <rect x="210" y="45" width="180" height="140" rx="10" class="s-acc-soft"/><text x="300" y="104" text-anchor="middle" class="s-ink" font-weight="700" font-size="20">228.4 M</text><text x="300" y="126" text-anchor="middle" class="s-muted">candidate pairs</text><text x="300" y="144" text-anchor="middle" class="s-muted" font-size="11">≈132 per S1</text>
+  <rect x="410" y="70" width="180" height="90" rx="10" class="s-warn-soft"/><text x="500" y="108" text-anchor="middle" class="s-ink" font-weight="700" font-size="20">4.84 M</text><text x="500" y="130" text-anchor="middle" class="s-muted">uncertain band (~2.1%)</text>
+  <rect x="610" y="80" width="180" height="70" rx="10" class="s-ok-soft"/><text x="700" y="110" text-anchor="middle" class="s-ink" font-weight="700" font-size="20">5.75 M</text><text x="700" y="130" text-anchor="middle" class="s-muted">accepted pairs</text>
+  <rect x="810" y="85" width="180" height="60" rx="10" class="s-ok-soft"/><text x="900" y="112" text-anchor="middle" class="s-ink" font-weight="700" font-size="20">5.73 M</text><text x="900" y="131" text-anchor="middle" class="s-muted">final matches</text>
+  </g>
+  <g class="s-muted" font-size="11" text-anchor="middle">
+  <text x="200" y="222">7 retrieval channels</text><text x="400" y="222">stage-1 LightGBM</text><text x="600" y="222">cross-encoders + band model</text><text x="800" y="222">veto · exclusivity · CE veto</text>
+  </g>
+</svg></div>
+<figcaption>Figure 2 — How much data each stage handles on test. Accepted = after the decision rule, namesake veto and exclusivity (5,752,079). Final = after the CE veto (5,729,035 matches). 102,792 S1 entities (5.93%) are predicted to have no match.</figcaption></figure>
+</section>
+
+<!-- ============================ 6 PIPELINE ============================ -->
+<section id="pipeline">
+<h2><span class="num">6</span>End-to-end pipeline</h2>
+<p>Each stage below lists what happens, its input → processing → output, the technology used, and why it is needed. Click a stage to expand it. All stages are <span class="badge b-impl">Implemented</span> unless marked otherwise.</p>
+
+<details id="s-norm" open><summary><span class="stepno">6.1</span> Normalization — clean without destroying</summary><div class="body">
+<div class="io"><div><b>Input</b>Raw TSV rows: id, name, address, country</div><div><b>Processing</b>Unicode-safe cleaning, ASCII transliteration (Indic table), legal-form split, numeric token and script extraction</div><div><b>Output</b><code>records.parquet</code>: raw, normalized, ASCII, <code>name_core</code>, legal suffix, postcode/house-number tokens, script, missing flags</div></div>
+<p><b>Why:</b> every later stage compares strings. Legal forms ("SARL", "Pvt Ltd", "L.L.C."), accents and scripts are noise for identity, but the raw text must survive for features and cross-encoders. Our rule: <i>keep raw + normalized side by side</i>, with no stemming, no dictionary abbreviation expanders and no numeric rounding.</p>
+<div class="ex"><span class="c"># real record, test S1-723416186</span>
+name_raw      "KZ Sportive"                              addr_raw   "76 Rue du Bois, Tourcoing, Hauts-de-France"
+name_core     "kz sportive"                              addr_ascii "76 rue du bois tourcoing hauts de france"
+housenum_like ["76"]    postcode_like []    legal_suffix (none)</div>
+<p class="small muted">Technology: Python stdlib <code>unicodedata</code> + a custom Indic transliteration table (<code>src/translit.py</code>); legal-form lists include French forms (SARL, SAS, EURL, SASU, SCI) and dotted variants.</p>
+</div></details>
+
+<details id="s-folds"><summary><span class="stepno">6.2</span> Validation design — folds, lockbox and a test-like hold-out</summary><div class="body">
+<div class="io"><div><b>Input</b>Train S1 IDs + ground truth</div><div><b>Processing</b>GroupKFold by S1, stratified by match cardinality × country; 10% lockbox; 300K stratified development sample</div><div><b>Output</b><code>folds.parquet</code>; later, 600K never-used S1 as a test-like hold-out</div></div>
+<p><b>Why:</b> the same S1 entity must never appear in two folds, or near-duplicate copies leak labels. Supervised artifacts (models, calibrators, thresholds) are always cross-fitted. Unsupervised statistics (IDF, chain density) are fit label-free on the split being matched, including test at inference.</p>
+<figure><div class="svgwrap"><svg viewBox="0 0 900 150" width="100%" role="img" aria-label="Cross-fitting diagram">
+<g font-size="12">
+<text x="10" y="20" class="s-muted" font-weight="600">Cross-fitting of cross-encoders (groups A / B)</text>
+<rect x="10" y="32" width="96" height="30" rx="5" class="s-acc-soft"/><text x="58" y="52" text-anchor="middle" class="s-ink">fold 0</text>
+<rect x="112" y="32" width="96" height="30" rx="5" class="s-acc-soft"/><text x="160" y="52" text-anchor="middle" class="s-ink">fold 1</text>
+<rect x="214" y="32" width="96" height="30" rx="5" class="s-acc-soft"/><text x="262" y="52" text-anchor="middle" class="s-ink">fold 2</text>
+<rect x="316" y="32" width="96" height="30" rx="5" class="s-warn-soft"/><text x="364" y="52" text-anchor="middle" class="s-ink">fold 3</text>
+<rect x="418" y="32" width="96" height="30" rx="5" class="s-warn-soft"/><text x="466" y="52" text-anchor="middle" class="s-ink">fold 4</text>
+<text x="540" y="45" class="s-ink">Model A trains on folds 0–2, scores folds 3–4</text>
+<text x="540" y="62" class="s-ink">Model B trains on folds 3–4, scores folds 0–2</text>
+<text x="10" y="92" class="s-muted">Every train pair gets a score from a model that never saw its S1 → honest band-model training data.</text>
+<text x="10" y="112" class="s-muted">On test, every band pair is scored by both and averaged (A,B) and (A2,B2).</text>
+<text x="10" y="135" class="s-muted">Stage-1 LightGBM: 5 fold models; test p = mean of the 5, calibrated with cross-fitted isotonic regression.</text>
+</g></svg></div></figure>
+</div></details>
+
+<details id="s-embed"><summary><span class="stepno">6.3</span> Embeddings — a multilingual semantic view</summary><div class="body">
+<div class="io"><div><b>Input</b>Raw names and addresses of all records</div><div><b>Processing</b>Deduplicate texts → length-sort → encode on GPU → PCA to 128 dims (fit per split, label-free) → L2 normalize</div><div><b>Output</b><code>emb/{name,addr}_pca128.npy</code> (float16), aligned to records</div></div>
+<p><b>Why:</b> character n-grams share little between <code>राम मार्केटिंग</code> and "Ram Marketing", or between a trade name and a legal name. A multilingual encoder puts them close. Embeddings power dense retrieval (C6, C6x), the target-competition index and two cosine features.</p>
+<p class="small muted">Technology: <code>intfloat/multilingual-e5-small</code> (MIT, 118M parameters, loaded offline), PyTorch on GPU. A 128-dim PCA cosine correlated 0.975 (names) / 0.988 (addresses) with the full 384-dim cosine.</p>
+</div></details>
+
+<details id="s-block"><summary><span class="stepno">6.4</span> Candidate generation (blocking) — seven complementary channels</summary><div class="body">
+<div class="io"><div><b>Input</b>Normalized records + embeddings, partitioned by country</div><div><b>Processing</b>Each channel retrieves top-K <b>per target source</b> (S2 and S3 separately); union ordered by best channel rank, capped at 130 per S1; extras added on top</div><div><b>Output</b>Candidate table with channel flags, ranks and scores (228.4M test pairs)</div></div>
+<div class="tbl"><table>
+<tr><th>Channel</th><th>Signal</th><th>Targets the noise pattern</th></tr>
+<tr><td>C1 exact core</td><td>Exact legal-form-stripped name; rank 0 only if ≤ 5 exact targets per source</td><td>Clean copies; the selective rank prevents generic-name flooding</td></tr>
+<tr><td>C2 name TF-IDF</td><td>Char 3-gram cosine, top 25, max_df 0.01</td><td>Typos, suffix noise, reordering</td></tr>
+<tr><td>C3 name + address</td><td>Char TF-IDF on the combined text, top 10</td><td>Moderate noise on both fields</td></tr>
+<tr><td>C4 rare token + postcode</td><td>Rarest name token and postcode agreement</td><td>Distinctive words with a matching area</td></tr>
+<tr><td>C5 address only</td><td>Address TF-IDF, top 25</td><td>Renamed, garbled or DBA names at the same address</td></tr>
+<tr><td>C6 dense</td><td>e5 cosine of [name, address], top 10</td><td>Translations, transliterations, trade names</td></tr>
+<tr><td>C1b · C7 · C6x (extras)</td><td>Cleaned keys (sorted tokens, honorifics/legal/domain/leet removed); consonant-skeleton TF-IDF and dense top-5 against <i>non-Latin</i> targets</td><td>Cross-script Indian copies, "M/s" prefixes, <code>5urya</code>-style digits, domain names</td></tr>
+</table></div>
+<p><b>Why:</b> blocking recall is a hard ceiling on the final score, and no single signal covers all noise. Channels were added only when they raised the <i>oracle</i> macro F<sub>0.5</sub>.</p>
+<figure><div class="svgwrap"><svg viewBox="0 0 900 220" width="100%" role="img" aria-label="Blocking oracle progression chart">
+<g font-size="12">
+<text x="10" y="18" class="s-muted" font-weight="600">Oracle macro F0.5 of the candidate set (3K-S1 gate sample)</text>
+<line x1="60" y1="190" x2="880" y2="190" class="s-grid"/>
+<line x1="60" y1="40" x2="880" y2="40" class="s-grid"/><text x="52" y="44" text-anchor="end" class="s-muted" font-size="10.5">1.00</text>
+<line x1="60" y1="115" x2="880" y2="115" class="s-grid"/><text x="52" y="119" text-anchor="end" class="s-muted" font-size="10.5">0.97</text>
+<text x="52" y="194" text-anchor="end" class="s-muted" font-size="10.5">0.94</text>
+<!-- scale: y = 190 - (v-0.94)/0.06*150 -->
+<rect x="100" y="175" width="120" height="15" rx="3" class="s-barm"/><text x="160" y="168" text-anchor="middle" class="s-ink">0.946</text><text x="160" y="208" text-anchor="middle" class="s-muted" font-size="11">C1–C4</text>
+<rect x="300" y="85" width="120" height="105" rx="3" class="s-bar"/><text x="360" y="78" text-anchor="middle" class="s-ink">0.982</text><text x="360" y="208" text-anchor="middle" class="s-muted" font-size="11">+ C5 address</text>
+<rect x="500" y="55" width="120" height="135" rx="3" class="s-bar"/><text x="560" y="48" text-anchor="middle" class="s-ink">0.9939</text><text x="560" y="208" text-anchor="middle" class="s-muted" font-size="11">+ flood &amp; legal-form fix</text>
+<rect x="700" y="49" width="120" height="141" rx="3" class="s-bar2"/><text x="760" y="42" text-anchor="middle" class="s-ink">0.9965</text><text x="760" y="208" text-anchor="middle" class="s-muted" font-size="11">+ India extras</text>
+</g></svg></div>
+<figcaption>Figure 3 — Blocking improvements gated on the oracle. At scale: 0.9952 on the 300K development sample and 0.99506 on the 600K hold-out (pair recall 0.9846).</figcaption></figure>
+<p class="small muted">Technology: scikit-learn <code>TfidfVectorizer</code>; top-K sparse products via <code>sparse_dot_topn</code> on CPU, or our GPU drop-in (<code>src/gpu_topk.py</code>: CUDA sparse CSR × dense blocks + <code>torch.topk</code>, same "strictly greater than floor" semantics); exact brute-force cosine on GPU for dense channels. Train blocking of 300K S1 took 62 min on CPU and about 2× faster on GPU.</p>
+</div></details>
+
+<details id="s-feat"><summary><span class="stepno">6.5</span> Pair features — 60 similarity signals</summary><div class="body">
+<div class="io"><div><b>Input</b>Candidate pairs + normalized records + embeddings</div><div><b>Processing</b>Vectorized batch string metrics, IDF statistics fit per split, numeric agreement, retrieval context</div><div><b>Output</b>One feature row per (S1, candidate) in Parquet parts</div></div>
+<div class="grid2">
+<div class="card" style="margin:0"><h4 style="margin-top:0">Name</h4><p class="small">ratio (raw and ASCII), token-sort, token-set, partial ratio, Jaro-Winkler, core ratio and exact flag, token Jaccard, IDF-weighted overlap, rarest unshared token, length ratio, cross-script flag</p></div>
+<div class="card" style="margin:0"><h4 style="margin-top:0">Address &amp; numbers</h4><p class="small">ratio, token-set, partial, Jaccard, IDF overlap, house-number and postcode state (agree / conflict / missing), numeric Jaccard, length ratio, name tokens found in the other address</p></div>
+<div class="card" style="margin:0"><h4 style="margin-top:0">Semantic &amp; hygiene</h4><p class="small">e5 name cosine, e5 address cosine, missing-field flags, target source, <code>country_agree</code>, <code>country_missing</code> (never raw country)</p></div>
+<div class="card" style="margin:0"><h4 style="margin-top:0">Retrieval context</h4><p class="small">channel flags C1–C7/C6x, per-channel rank and score, number of channels, gap to best in the same source, candidates per S1, chain density</p></div>
+</div>
+<p><b>Why:</b> the model must learn <i>how similar</i> two records are, in ways that transfer to an unseen country. Each feature targets a named noise pattern; none encodes a specific token or country.</p>
+<div class="ex"><span class="c"># real feature values for (KZ Sportive, "KZ Sportive SCI · 76 R. DU BOIS, TOURCOING, Nord")</span>
+name_token_set_ratio 1.000   addr_token_set_ratio 0.851   housenum_state agree
+emb_name_cos 0.850           emb_addr_cos 0.784            n_channels 5 (C1 C2 C3 C5 C6)</div>
+<p class="small muted">Technology: rapidfuzz batch APIs (<code>cpdist</code>), pandas/NumPy, pyarrow; multiprocessing over chunks. No per-pair Python loops.</p>
+</div></details>
+
+<details id="s-stage1"><summary><span class="stepno">6.6</span> Stage-1 model — LightGBM on every candidate</summary><div class="body">
+<div class="io"><div><b>Input</b>60 features for all blocked pairs of 300K train S1 (labels from ground truth)</div><div><b>Processing</b>5 S1-grouped fold models; isotonic calibration cross-fitted; on test the mean of 5 folds</div><div><b>Output</b>Calibrated probability <code>p1</code> per pair (228.4M on test)</div></div>
+<p><b>Why:</b> trees handle missing values, non-linear interactions (a weak name rescued by an exact house number and postcode) and tens of millions of rows. The model is trained on the <i>full blocked candidate set</i> from the same blocker used at inference, never on random negatives, so training matches the inference distribution.</p>
+<p>Out-of-fold macro F<sub>0.5</sub> <b>0.9586</b> (P 0.978, R 0.921, singleton accuracy 0.927). Test scoring used an exact GPU re-implementation of tree evaluation (max |Δp| 5·10<sup>−16</sup> vs LightGBM), taking 67 min for the full test set.</p>
+<p class="small muted">Technology: LightGBM 4.7 (MIT), <code>n_jobs</code> = cores; PyTorch for GPU tree evaluation (<code>src/gpu_lgbm.py</code>).</p>
+</div></details>
+
+<details id="s-tc"><summary><span class="stepno">6.7</span> Target-side competition — does the record fit another entity better?</summary><div class="body">
+<div class="io"><div><b>Input</b>e5 vectors of all S1 and all S2/S3 records, per country</div><div><b>Processing</b>For every S2/S3 record, top-5 nearest S1 over the <i>whole</i> split (GPU); for each candidate pair, where our S1 ranks and the margin to the best other S1</div><div><b>Output</b>6 features: <code>tc_rank, tc_best_other, tc_own, tc_margin, tc_n_close, tc_top1</code></div></div>
+<p><b>Why:</b> in the labels, 0 of 7.64M target records belong to more than one S1. A lookalike that is closer to another S1 is probably that entity's copy, not ours. The same computation runs on train and test, label-free.</p>
+</div></details>
+
+<details id="s-ce"><summary><span class="stepno">6.8</span> Cross-encoders — reading both records together</summary><div class="body">
+<div class="io"><div><b>Input</b>Uncertain-band pairs (stage-1 p ∈ [0.02, 0.98]): 4,839,104 on test</div><div><b>Processing</b>Fine-tuned mDeBERTa-v3-base pair classifiers read S1 text and candidate text jointly</div><div><b>Output</b>Match logits; features <code>ce_ab</code> = mean(A,B) and <code>ce_ab2</code> = mean(A2,B2)</div></div>
+<p><b>Why:</b> similarity scores cannot see that "KZ Culture" and "KZ Sportive" at one address are two businesses, while "KZSPORTIVE.COM" is the same one. Cross-attention over both texts can. Running it only on the band keeps GPU cost to hours instead of days.</p>
+<div class="tbl"><table>
+<tr><th>Group</th><th>Training data</th><th>Role</th></tr>
+<tr><td>A / B (general)</td><td>Sampled positives + hard and easy negatives from the candidate sets; cross-fitted by fold</td><td>General identity judgment</td></tr>
+<tr><td>A2 / B2 (band-specialised)</td><td>The stage-1 uncertain-band pairs of the training folds</td><td>Hard cases, where 85% of remaining errors sat</td></tr>
+</table></div>
+<p>On validation, cross-encoder band AUC was <b>0.972</b> vs stage-1's <b>0.924</b>. A second band pair with another seed (A3/B3) added only +0.00038 and was <span class="badge b-rej">rejected</span>.</p>
+<p class="small muted">Technology: <code>microsoft/mdeberta-v3-base</code> (MIT, 278M), Hugging Face Transformers, PyTorch with fp32 master weights and a NaN guard; length-sorted batches, checkpointed score parts.</p>
+</div></details>
+
+<details id="s-band"><summary><span class="stepno">6.9</span> Band model — combining all evidence, trained on 3× data</summary><div class="body">
+<div class="io"><div><b>Input</b>Band pairs with 60 features + logit(p1) + ce_ab + ce_ab2 + 6 sibling-context + 6 target-competition features</div><div><b>Processing</b>LightGBM cross-fitted by S1 fold; final variant with 127 leaves, min_child 200, 1000 rounds</div><div><b>Output</b>Replaces p for band pairs</div></div>
+<p><b>Sibling context</b> describes the other candidates of the same S1: how many are confidently matched (overall and per source), the best competing probability, this pair's rank among the S1's candidates, and the candidate count.</p>
+<p><b>Why 3× data:</b> the band model first trained on 552,113 band rows (185,578 positives). We added 600K train S1 never used by stage 1. They were blocked, featurized and scored by the <i>frozen</i> stage-1 models exactly as test is, which gave 1,113,147 more band rows (378,467 positives) with genuinely out-of-sample stage-1 probabilities.</p>
+<div class="tbl"><table>
+<tr><th>Band model</th><th class="num">300K out-of-fold</th><th class="num">600K test-like hold-out</th><th>Folds better</th></tr>
+<tr><td>Original data</td><td class="num">0.98447</td><td class="num">0.98505</td><td>—</td></tr>
+<tr><td>3× data, same shape (N)</td><td class="num">0.98460</td><td class="num">0.98516</td><td>5/5 on both</td></tr>
+<tr class="hl"><td>3× data, larger trees (Nbig, final)</td><td class="num">0.98465</td><td class="num">0.98528</td><td>5/5 on both</td></tr>
+</table></div>
+<p class="small">The gain is consistent in sign but below our keep-rule size, so it was promoted only after explicit team sign-off. It then scored +0.0005 on the public leaderboard (0.980004 → 0.9805).</p>
+</div></details>
+
+<details id="s-decide"><summary><span class="stepno">6.10</span> Decision rule — rank-aware thresholds</summary><div class="body">
+<div class="io"><div><b>Input</b>Final probability per pair (band model inside the band, stage-1 outside)</div><div><b>Processing</b>Per S1, sort all S2+S3 candidates by p; accept the top one if p ≥ t1, and further ones only if p ≥ t2</div><div><b>Output</b>Accepted set per S1 (may be empty)</div></div>
+<pre><code>for each S1:
+    cands = sorted(candidates(S1), key=p, reverse=True)
+    accept = [c for i, c in enumerate(cands)
+              if p(c) >= (t1 if i == 0 else t2)]      # t1 = 0.625, t2 = 0.725</code></pre>
+<p><b>Why:</b> the metric makes the first match cheaper to justify than extra ones (Section 1), and abstaining protects singletons. The thresholds live in <code>config/decision_e5xband2tNbig.yaml</code> (not in code) and were tuned on the 600K test-like hold-out. Rank- and source-specific threshold variants gave Δ ≈ 0 and were <span class="badge b-rej">rejected</span>.</p>
+</div></details>
+
+<details id="s-post"><summary><span class="stepno">6.11</span> Post-processing — label-free precision guards</summary><div class="body">
+<div class="grid3">
+<div class="card" style="margin:0"><h4 style="margin-top:0">Same-city namesake veto</h4><p class="small">Drop (s, t) if another S1 with the <i>same</i> name core, country and locality fits t's address better by more than δ = 0.05. On synthetic same-city twins built from train, it catches 88–90% of wrong twins and hits the true owner only 0.27–0.52% of the time.</p></div>
+<div class="card" style="margin:0"><h4 style="margin-top:0">Per-record exclusivity</h4><p class="small">A record claimed by 2+ S1 is kept only by the best claimant, scored as logit(p) + 2·CE. On confident train conflicts, owner accuracy rises from 0.768 (p alone) to 0.946.</p></div>
+<div class="card" style="margin:0"><h4 style="margin-top:0">Cross-encoder veto</h4><p class="small">Drop an accepted pair if the mean CE logit (A, A2) is below −4. Out-of-fold +0.00063 (5/5 folds). On test it removes 2.25% of French, 0.10% of Indian and 0.08% of US accepted pairs.</p></div>
+</div>
+<p><b>Why:</b> stage 1 learned from US/India, where namesakes differ by city. In France they differ by street, so it accepted wrong namesakes at p 0.91–0.98. Accepted pairs with a same-city namesake made up 3.6% on train but 35% on French test. These guards encode structure (one owner per record, address fit), not country rules.</p>
+<p class="small">Leaderboard checks of the CE-veto cutoff: −4 → <b>0.9805</b>; stricter −3 → 0.9804; looser −5 → 0.9804. So −4 stays.</p>
+</div></details>
+
+<details id="s-out"><summary><span class="stepno">6.12</span> Outputs &amp; validation</summary><div class="body">
+<div class="io"><div><b>Input</b>Final accepted pairs + full candidate set</div><div><b>Processing</b>Stream both TSVs in the exact format; one row per test S1 (empty string for no match); validator run</div><div><b>Output</b><code>matching_results.tsv</code>, <code>candidate_pairs.tsv</code>, validator PASS</div></div>
+<div class="ex">source1_entity_id	matched_entity_ids
+S1-723416186	S2-211551264,S2-266088670,S2-640186766,S3-828259351,S3-879252375</div>
+<p><b>Why:</b> an invalid file wastes a submission. The official validator (including the ID-existence check) passes on the final files: 1,732,544 rows, 5,729,035 matches, and 102,792 entities with no predicted match. <code>candidate_pairs.tsv</code> is the exact candidate set the model scored.</p>
+</div></details>
+</section>
+
+<!-- ============================ 7 RESULTS ============================ -->
+<section id="results">
+<h2><span class="num">7</span>Results</h2>
+<h3>Validation progression (out-of-fold, 300K S1, 5 S1-grouped folds, per-fold std ≤ 0.0006)</h3>
+<div class="tbl"><table>
+<tr><th>Stage</th><th class="num">F<sub>0.5</sub></th><th class="num">Precision</th><th class="num">Recall</th><th class="num">Singleton acc.</th></tr>
+<tr><td>Stage-1 LightGBM</td><td class="num">0.9586</td><td class="num">0.978</td><td class="num">0.921</td><td class="num">0.927</td></tr>
+<tr><td>+ cross-encoder blend on band</td><td class="num">0.9750</td><td class="num">0.986</td><td class="num">0.953</td><td class="num">0.956</td></tr>
+<tr><td>+ band LightGBM</td><td class="num">0.9801</td><td class="num">0.990</td><td class="num">0.959</td><td class="num">0.978</td></tr>
+<tr><td>+ band-specialised cross-encoders</td><td class="num">0.9822</td><td class="num">0.992</td><td class="num">0.961</td><td class="num">0.976</td></tr>
+<tr><td>+ target-side competition</td><td class="num">0.9845</td><td class="num">0.993</td><td class="num">0.964</td><td class="num">0.986</td></tr>
+<tr class="hl"><td>+ band model on 3× data (final)</td><td class="num">0.9847</td><td class="num">0.993</td><td class="num">0.964</td><td class="num">—</td></tr>
+</table></div>
+<p>On the <b>600K test-like hold-out</b> the final pipeline scores <b>0.98528</b> (P 0.9935, R 0.9661).</p>
+
+<figure><div class="svgwrap"><svg viewBox="0 0 900 260" width="100%" role="img" aria-label="Public leaderboard history">
+<g font-size="12">
+<text x="10" y="18" class="s-muted" font-weight="600">Public leaderboard by submission</text>
+<!-- y: 0.935 -> 220, 0.985 -> 40 ; scale 3600 px per unit -->
+<line x1="60" y1="220" x2="880" y2="220" class="s-grid"/><text x="52" y="224" text-anchor="end" class="s-muted" font-size="10.5">0.935</text>
+<line x1="60" y1="130" x2="880" y2="130" class="s-grid"/><text x="52" y="134" text-anchor="end" class="s-muted" font-size="10.5">0.960</text>
+<line x1="60" y1="40" x2="880" y2="40" class="s-grid"/><text x="52" y="44" text-anchor="end" class="s-muted" font-size="10.5">0.985</text>
+<polyline points="120,202 250,65 380,62 510,60 640,61 770,61" fill="none" stroke="var(--accent)" stroke-width="2.4"/>
+<g class="s-accent"><circle cx="120" cy="202" r="5"/><circle cx="250" cy="65" r="5"/><circle cx="380" cy="62" r="5"/><circle cx="510" cy="60" r="6"/><circle cx="640" cy="61" r="5"/><circle cx="770" cy="61" r="5"/></g>
+<g text-anchor="middle" class="s-ink" font-size="11.5">
+<text x="120" y="190">0.9403</text><text x="250" y="84">0.9791</text><text x="380" y="50">0.9800</text><text x="510" y="45" font-weight="700">0.9805</text><text x="640" y="80">0.9804</text><text x="770" y="80">0.9804</text></g>
+<g text-anchor="middle" class="s-muted" font-size="10.5">
+<text x="120" y="240">#1 stage 1</text><text x="250" y="240">#2 band + veto + excl.</text><text x="380" y="240">#3 + CE veto −4</text><text x="510" y="240">#4 band on 3× data</text><text x="640" y="240">#5 CE veto −3</text><text x="770" y="240">#6 CE veto −5</text></g>
+</g></svg></div>
+<figcaption>Figure 4 — Public leaderboard. Submission #4 (<code>output_s5</code>) is the final pipeline described here.</figcaption></figure>
+
+<h3>Country view</h3>
+<div class="grid2">
+<div class="card"><p class="small">Predicted-output statistics on test (final output, no labels needed):</p>
+<div class="tbl" style="margin:0"><table>
+<tr><th>Country</th><th class="num">S1</th><th class="num">Predicted empty</th><th class="num">Matches / S1</th></tr>
+<tr><td>France</td><td class="num">259,452</td><td class="num">6.27%</td><td class="num">3.128</td></tr>
+<tr><td>India</td><td class="num">809,986</td><td class="num">5.96%</td><td class="num">3.311</td></tr>
+<tr><td>US</td><td class="num">663,106</td><td class="num">5.77%</td><td class="num">3.371</td></tr>
+</table></div></div>
+<div class="card"><h4 style="margin-top:0">France <span class="badge b-est">Estimate</span></h4><p class="small">France has no labels, so it cannot be measured locally. If US/India score on test as on the 600K hold-out (0.9853) and France is ~15% of the leaderboard, then 0.9805 implies France ≈ <b>0.953</b>. The stage-1-only submission scored 0.9403; the band model with the namesake veto and exclusivity reached 0.9791, and the cross-encoder veto (whose removals are almost all French) 0.9800. A manual audit of 50 random French entities found no systematic error class left.</p></div>
+</div>
+</section>
+
+<!-- ============================ 8 STACK ============================ -->
+<section id="stack">
+<h2><span class="num">8</span>Technology stack</h2>
+<div class="tbl"><table>
+<tr><th>Layer</th><th>Technology (pinned)</th><th>Used for</th></tr>
+<tr><td>Language / data</td><td>Python 3.13 · pandas 3.0.6 · NumPy 2.5.3 · pyarrow 25.0.0 · PyYAML 6.0.3</td><td>Columnar caches (Parquet), config-driven thresholds</td></tr>
+<tr><td>String similarity</td><td>rapidfuzz 3.14.6</td><td>Batch fuzzy metrics (ratio, token-set, Jaro-Winkler, …)</td></tr>
+<tr><td>Sparse retrieval</td><td>scikit-learn 1.9.1 (TF-IDF) · sparse_dot_topn 1.2.0 · custom GPU top-K (PyTorch)</td><td>Channels C2, C3, C5, C7</td></tr>
+<tr><td>Gradient boosting</td><td>LightGBM 4.7.0 (MIT) · custom GPU tree evaluator</td><td>Stage-1 and band models</td></tr>
+<tr><td>Deep learning</td><td>PyTorch 2.11.0 (CUDA 12.8) · Transformers 5.17.0 · tokenizers 0.23.2 · sentencepiece 0.2.2 · safetensors 0.8.0</td><td>Embeddings, cross-encoder training and scoring</td></tr>
+<tr><td>Pretrained weights</td><td>multilingual-e5-small (MIT, 118M) · mDeBERTa-v3-base (MIT, 278M)</td><td>Both well within the ≤ 8B / MIT-Apache rule; loaded offline</td></tr>
+<tr><td>Testing</td><td>pytest 9.1.1 (scorer vs the metric's entity-score table, fold integrity, normalization, name keys)</td><td>Every reported number comes from the tested scorer</td></tr>
+<tr><td>Hardware (reference box)</td><td>3 CPU cores (cgroup quota), 53 GiB RAM, 1× H100 MIG 2g.20gb (20 GB VRAM)</td><td>All runtimes quoted were measured here</td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 9 AI/ML ============================ -->
+<section id="aiml">
+<h2><span class="num">9</span>Important AI/ML components and their roles</h2>
+<div class="tbl"><table>
+<tr><th>Component</th><th>Type</th><th>Role</th><th>Trained on</th></tr>
+<tr><td>multilingual-e5-small</td><td>Pretrained sentence encoder (frozen) + PCA</td><td>Semantic retrieval (C6, C6x), target competition index, cosine features</td><td>Not fine-tuned; PCA fit per split, label-free</td></tr>
+<tr><td>Stage-1 LightGBM (×5 folds)</td><td>Gradient-boosted trees + isotonic calibration</td><td>Probability for all 228M pairs; routes pairs to the band</td><td>All blocked pairs of 300K train S1</td></tr>
+<tr><td>Cross-encoders A, B</td><td>Fine-tuned mDeBERTa-v3-base</td><td>General pair judgment in the band; owner choice in exclusivity; veto</td><td>Sampled positives and hard/easy negatives, cross-fitted</td></tr>
+<tr><td>Cross-encoders A2, B2</td><td>Fine-tuned mDeBERTa-v3-base</td><td>Band-specialised judgment; veto (with A)</td><td>Uncertain-band train pairs, cross-fitted</td></tr>
+<tr><td>Band LightGBM (Nbig)</td><td>Gradient-boosted trees</td><td>Final probability for band pairs, fusing all evidence</td><td>552K + 1.11M band rows (900K train S1)</td></tr>
+<tr><td>Decision rule</td><td>Tuned thresholds</td><td>Converts probabilities into per-entity sets</td><td>Tuned on the 600K hold-out</td></tr>
+<tr><td>Namesake veto, exclusivity, CE veto</td><td>Label-free structural rules</td><td>Precision guards for the unseen country</td><td>Validated on train (synthetic twins, OOF) and on the leaderboard</td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 10 PRODUCT ============================ -->
+<section id="product">
+<h2><span class="num">10</span>Product perspective</h2>
+<p><span class="badge b-persp">Perspective (not built)</span> This project delivers a batch pipeline and output files, not a deployed product. The points below describe how the implemented system would serve real users; measured facts are called out as such.</p>
+<div class="grid2">
+<div class="card"><h4 style="margin-top:0">Target users &amp; value</h4><ul class="small">
+<li>Teams that keep a trusted business master list and receive noisy feeds from vendors, partners or registrations: marketplace seller onboarding, KYC/compliance, CRM and master-data management, delivery address books.</li>
+<li>Value: automatic, precision-first linking of feed records to the master list. Measured test-like precision is 0.9935, so accepted links are rarely wrong. Uncertain entities get <i>no</i> link instead of a guessed one.</li></ul></div>
+<div class="card"><h4 style="margin-top:0">Scalability (measured)</h4><ul class="small">
+<li>1.7M reference entities against 10M noisy records on 3 CPU cores and a 20 GB GPU slice.</li>
+<li>Test side end-to-end ≈ 5 h on the reference box (per the README), dominated by blocking, features and GPU stage-1 scoring; applying the band model took ~19 min, and cross-encoder cost scales with the band size.</li>
+<li>Everything is streamed in chunks and partitioned by country; more cores or GPUs parallelise directly.</li></ul></div>
+<div class="card"><h4 style="margin-top:0">Reliability</h4><ul class="small">
+<li>Every stage checkpoints to disk and resumes; memory-lean writers; GPU and CPU lanes gated on free memory.</li>
+<li>Thresholds live in config; the output validator and unit tests run before any file leaves the box.</li>
+<li>Label-free guards behave identically on train and test.</li></ul></div>
+<div class="card"><h4 style="margin-top:0">Cost</h4><ul class="small">
+<li>No paid APIs; small open models (118M and 278M parameters).</li>
+<li>The heavy model runs on ~2% of pairs, which is the main cost lever. Scoring every candidate with a cross-encoder would cost about 47× more.</li></ul></div>
+<div class="card"><h4 style="margin-top:0">Security &amp; privacy</h4><ul class="small">
+<li>Fully offline: no external lookups, geocoding or hosted models; weights pinned locally.</li>
+<li>Business names and addresses never leave the machine; outputs contain only record IDs.</li></ul></div>
+<div class="card"><h4 style="margin-top:0">Real-world usability</h4><ul class="small">
+<li>Language- and script-robust (French, Indic scripts), with no per-country rules to maintain.</li>
+<li>Each decision can be traced: channels that found the candidate, feature values, stage-1 p, cross-encoder logits and which guard fired.</li>
+<li><span class="badge b-future">Future</span> A human review queue for abstentions and near-threshold pairs would fit naturally.</li></ul></div>
+</div>
+</section>
+
+<!-- ============================ 11 LIMITATIONS ============================ -->
+<section id="limitations">
+<h2><span class="num">11</span>Limitations</h2>
+<ul>
+<li><b>Retrieval ceiling.</b> The candidate set caps macro F<sub>0.5</sub> at ~0.995; pair recall is 0.985. Remaining misses are mostly garbled or DBA names with no address, and cross-script copies whose address is truncated to house number + city.</li>
+<li><b>Largest remaining model error (US/India):</b> true extra copies (rank ≥ 2) rejected inside the uncertain band.</li>
+<li><b>France is unmeasured.</b> No labels exist; the ≈0.953 figure is an estimate. The operating point of the French-sensitive guard (CE veto cutoff) was chosen using public-leaderboard probes.</li>
+<li><b>Genuine ambiguity.</b> On train, same-address copies whose name differs by a generic word ("& Fils", "Groupe", "Développement", …) are true matches only 40% of the time. Neither rules nor a human reader can resolve these reliably from name and address alone.</li>
+<li><b>Structural assumptions.</b> Exclusivity and target competition rely on "each record has at most one owner", which holds in these labels (0 violations). Data that violates it would need these guards relaxed.</li>
+<li><b>Compute-bound choices.</b> Stage 1 was trained on 300K of 2.2M train S1; the band model on 900K S1. A second 500K batch was prepared but not trained for lack of time.</li>
+<li><b>Small final gain margin.</b> The last model change (+0.0002 validation, +0.0005 leaderboard) is below our own keep-rule size and was promoted on consistent direction and team sign-off.</li>
+</ul>
+</section>
+
+<!-- ============================ 12 FUTURE ============================ -->
+<section id="future">
+<h2><span class="num">12</span>Future improvements</h2>
+<p>All items below are <span class="badge b-future">Proposed / future</span>. None is part of the submitted system.</p>
+<div class="tbl"><table>
+<tr><th>Idea</th><th>Why it might help</th><th>What it needs</th></tr>
+<tr><td>Retrain stage 1 on more S1 (the 600K hold-out is already featurized)</td><td>Better stage-1 probabilities help every downstream stage</td><td>Re-scoring all test pairs, a new band and new CE scores (~6–8 h on the reference box)</td></tr>
+<tr><td>Add the prepared second batch (500K S1) to the band model</td><td>More band training data</td><td>Features, scoring and CE for that batch; the expected gain is small (≤ +0.0001)</td></tr>
+<tr><td>Learned blocking (e.g. supervised contrastive blocking)</td><td>Attacks never-retrieved pairs, the hard recall ceiling</td><td>Training a dual encoder on train pairs</td></tr>
+<tr><td>Cross-candidate consistency features</td><td>Agreement between an S1's best S2 and best S3 candidates is strong evidence</td><td>An extra pairwise pass</td></tr>
+<tr><td>Self-training on confident test predictions</td><td>Adapts to French formats without external data</td><td>Rule confirmation; control of confirmation bias</td></tr>
+<tr><td>Larger multilingual reranker or ≤ 8B open LLM on a tiny band</td><td>Better judgment on the ambiguous remainder</td><td>Licence/size checks; latency and calibration at scale</td></tr>
+<tr><td>GPU feature computation</td><td>CPU string metrics are the pipeline's bottleneck on 3 cores</td><td>A result-identical GPU port</td></tr>
+<tr><td>Human-in-the-loop review queue (product)</td><td>Turns abstentions and near-threshold pairs into labelled data</td><td>UI and workflow around the existing traceable decisions</td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 13 WALKTHROUGH ============================ -->
+<section id="walkthrough">
+<h2><span class="num">13</span>Full walkthrough — one real test entity, end to end</h2>
+<p>The entity below is from the <b>France</b> test subset, a country the models never saw in training. All values are the actual values produced by the pipeline.</p>
+<div class="stepper" id="stepper">
+  <div class="track" id="track"></div>
+  <div class="pane" data-t="1 · Input">
+    <h4 style="margin-top:0">Input: one reference entity</h4>
+    <div class="ex">entity_id         S1-723416186
+business_name     KZ Sportive
+business_address  76 Rue du Bois, Tourcoing, Hauts-de-France
+country           France</div>
+    <p>Task: find every copy among 4.89M S2 and 5.08M S3 test records, or return nothing.</p>
+  </div>
+  <div class="pane" data-t="2 · Normalize">
+    <h4 style="margin-top:0">Normalization</h4>
+    <div class="ex">name_core    "kz sportive"         legal_suffix  (none)       script  latin
+addr_ascii   "76 rue du bois tourcoing hauts de france"
+housenum     ["76"]                postcode      []</div>
+    <p>The raw text is kept for the cross-encoders; derived fields feed blocking and features. France-specific address words ("rue") are down-weighted automatically by IDF, because IDF is fit on the split being matched.</p>
+  </div>
+  <div class="pane" data-t="3 · Retrieve">
+    <h4 style="margin-top:0">Candidate generation: 117 candidates (57 from S2, 60 from S3)</h4>
+    <div class="tbl"><table>
+    <tr><th>Candidate</th><th>Name · address</th><th>Channels that found it</th></tr>
+    <tr><td>S2-266088670</td><td>KZ Sportive · 76 RUE DU BOIS, TOURCOING, Nord</td><td><span class="tag on">C1</span><span class="tag on">C2</span><span class="tag on">C3</span><span class="tag on">C5</span><span class="tag on">C6</span></td></tr>
+    <tr><td>S2-640186766</td><td>KZ Sportive SCI · 76 R. DU BOIS, TOURCOING, Nord</td><td><span class="tag on">C1</span><span class="tag on">C2</span><span class="tag on">C3</span><span class="tag on">C5</span><span class="tag on">C6</span></td></tr>
+    <tr><td>S3-879252375</td><td>KZ Sportive · 76 R Du Bois, Tourcoing</td><td><span class="tag on">C1</span><span class="tag on">C3</span><span class="tag on">C5</span><span class="tag on">C6</span></td></tr>
+    <tr><td>S3-828259351</td><td>KZ Spôrtive · 76 Rue Du Bois, Tourcoing</td><td><span class="tag on">C1</span><span class="tag on">C3</span><span class="tag on">C5</span><span class="tag on">C6</span></td></tr>
+    <tr><td>S2-211551264</td><td>KZSPORTIVE.COM · 76 RUE DU BOIS, Tourcoing, Nord</td><td><span class="tag on">C5</span><span class="tag on">C6</span> only: the address and dense channels rescue the domain-style name</td></tr>
+    <tr><td>S2-268853438</td><td>KZ Culture · 76 R. DU BOS, TOURCOING, Nord</td><td><span class="tag on">C2</span><span class="tag on">C3</span><span class="tag on">C6</span></td></tr>
+    <tr><td>S2-204722723</td><td>KS · 76 R DU BOIS, Tourcoing, Nord</td><td><span class="tag on">C5</span></td></tr>
+    <tr><td>S2-343113957</td><td>KZ Et Fils · 76 R DU BOIS, TOURCOING, Nord</td><td><span class="tag on">C2</span><span class="tag on">C3</span><span class="tag on">C5</span></td></tr>
+    <tr><td colspan="3" class="muted small">… plus 109 lower-ranked candidates (e.g. KFL Sportive, KI Sportive at other addresses).</td></tr>
+    </table></div>
+  </div>
+  <div class="pane" data-t="4 · Features">
+    <h4 style="margin-top:0">Pair features (selected, real values)</h4>
+    <div class="tbl"><table>
+    <tr><th>Candidate</th><th class="num">name token-set</th><th class="num">addr token-set</th><th>house no.</th><th class="num">e5 name cos</th><th class="num">e5 addr cos</th></tr>
+    <tr><td>KZ Sportive (S2)</td><td class="num">1.000</td><td class="num">0.906</td><td>agree</td><td class="num">1.000</td><td class="num">0.835</td></tr>
+    <tr><td>KZSPORTIVE.COM</td><td class="num">0.800</td><td class="num">0.906</td><td>agree</td><td class="num">0.840</td><td class="num">0.874</td></tr>
+    <tr><td>KZ Culture</td><td class="num">0.476</td><td class="num">0.732</td><td>agree</td><td class="num">0.617</td><td class="num">0.725</td></tr>
+    <tr><td>KS</td><td class="num">0.308</td><td class="num">0.851</td><td>agree</td><td class="num">0.531</td><td class="num">0.792</td></tr>
+    <tr><td>KI Sportive</td><td class="num">0.909</td><td class="num">0.769</td><td>conflict (446 vs 76)</td><td class="num">0.760</td><td class="num">0.651</td></tr>
+    </table></div>
+    <p class="small">Note "KI Sportive": a high name score but a different address (446 Boulevard de l'Égalité). Trees learn that the address evidence dominates here.</p>
+  </div>
+  <div class="pane" data-t="5 · Stage 1">
+    <h4 style="margin-top:0">Stage-1 LightGBM probabilities → routing</h4>
+    <div class="ex"><span class="y">S2-266088670  KZ Sportive        p1 1.000   → above 0.98: keep stage-1 p</span>
+<span class="y">S2-640186766  KZ Sportive SCI    p1 1.000   → above 0.98</span>
+<span class="y">S3-879252375  KZ Sportive        p1 1.000   → above 0.98</span>
+<span class="y">S3-828259351  KZ Spôrtive        p1 1.000   → above 0.98</span>
+<span class="y">S2-211551264  KZSPORTIVE.COM     p1 0.999   → above 0.98</span>
+S2-268853438  KZ Culture         p1 0.868   → uncertain band
+S2-204722723  KS                 p1 0.494   → uncertain band
+S2-343113957  KZ Et Fils         p1 0.442   → uncertain band
+S2-299435622  KFL Sportive       p1 0.356   → uncertain band
+S2-864875925  KI Sportive        p1 0.071   → uncertain band
+<span class="c">(+2 more band pairs with p1 between 0.02 and 0.071; the other 105 of 117 candidates have p1 &lt; 0.02 → rejected cheaply)</span></div>
+    <p class="small">Stage 1 alone would have accepted "KZ Culture" at 0.868, a co-located different business. This is the typical French failure mode.</p>
+  </div>
+  <div class="pane" data-t="6 · Cross-encoders">
+    <h4 style="margin-top:0">Cross-encoder logits on the band pairs (5 of the 7 shown)</h4>
+    <div class="tbl"><table>
+    <tr><th>Candidate</th><th class="num">A</th><th class="num">B</th><th class="num">A2</th><th class="num">B2</th><th>Reading</th></tr>
+    <tr><td>KZ Culture</td><td class="num">−12.25</td><td class="num">−7.78</td><td class="num">−8.12</td><td class="num">−7.56</td><td class="no">all four: different business</td></tr>
+    <tr><td>KS</td><td class="num">5.91</td><td class="num">7.53</td><td class="num">−5.25</td><td class="num">0.05</td><td>general models say yes, band models say no or unsure</td></tr>
+    <tr><td>KZ Et Fils</td><td class="num">−11.56</td><td class="num">−6.72</td><td class="num">−8.50</td><td class="num">−7.06</td><td class="no">different</td></tr>
+    <tr><td>KFL Sportive</td><td class="num">−11.69</td><td class="num">−11.69</td><td class="num">−8.81</td><td class="num">−7.47</td><td class="no">different</td></tr>
+    <tr><td>KI Sportive</td><td class="num">−12.56</td><td class="num">−12.44</td><td class="num">−8.31</td><td class="num">−7.19</td><td class="no">different</td></tr>
+    </table></div>
+    <p class="small">Features passed to the band model: ce_ab = mean(A, B) and ce_ab2 = mean(A2, B2), plus sibling context (this S1 already has 5 confident copies) and target competition.</p>
+  </div>
+  <div class="pane" data-t="7 · Decide">
+    <h4 style="margin-top:0">Band model + decision rule</h4>
+    <p>The band model replaces p for the 7 band pairs; none reaches t2 = 0.725 (this S1 already has a first match), so all 5 are rejected. The 5 confident copies pass: the first at p ≥ t1 = 0.625, the extras at p ≥ t2.</p>
+    <div class="ex"><span class="y">accepted  S2-266088670  p 0.9997      accepted  S3-879252375  p 0.9997</span>
+<span class="y">accepted  S2-640186766  p 0.9997      accepted  S3-828259351  p 0.9997</span>
+<span class="y">accepted  S2-211551264  p 0.9993</span>
+<span class="n">rejected  KZ Culture · KS · KZ Et Fils · KFL Sportive · KI Sportive · +2  (band p &lt; t2)</span></div>
+  </div>
+  <div class="pane" data-t="8 · Guards">
+    <h4 style="margin-top:0">Post-processing guards</h4>
+    <ul>
+      <li><b>Namesake veto:</b> "kz sportive" has no other S1 with the same name in France, so nothing to check. <span class="yes">kept</span></li>
+      <li><b>Exclusivity:</b> the 5 accepted pairs are unchanged after exclusivity. <span class="yes">kept</span></li>
+      <li><b>CE veto</b> (mean of A and A2 on accepted pairs; drop if &lt; −4): 2.71, 4.40, 9.06, 9.12, 8.31. <span class="yes">all kept</span></li>
+    </ul>
+  </div>
+  <div class="pane" data-t="9 · Output">
+    <h4 style="margin-top:0">Final output row</h4>
+    <div class="ex">source1_entity_id	matched_entity_ids
+S1-723416186	S2-211551264,S2-266088670,S2-640186766,S3-828259351,S3-879252375</div>
+    <p>Five copies across <b>both</b> sources (3 in S2, 2 in S3), including a domain-style name and an accented variant. The co-located decoy "KZ Culture", the initials-only "KS" and the lookalikes at other addresses are excluded. The same record also appears in <code>candidate_pairs.tsv</code> with all 117 candidates.</p>
+  </div>
+  <div class="nav"><button id="prevBtn">← Previous</button><span class="muted small" id="stepLbl"></span><button id="nextBtn">Next →</button></div>
+</div>
+</section>
+
+<!-- ============================ APPENDIX ============================ -->
+<section id="appendix">
+<h2>Appendix</h2>
+<details><summary>A · Experiments we tested and rejected (with evidence)</summary><div class="body">
+<div class="tbl"><table>
+<tr><th>Idea</th><th>Result</th></tr>
+<tr><td>Expected-F<sub>0.5</sub> set selection</td><td>No gain over rank-aware thresholds</td></tr>
+<tr><td>Rank- / source-aware threshold variants</td><td>Δ ≈ 0</td></tr>
+<tr><td>Sibling-similarity features</td><td>No gain</td></tr>
+<tr><td>Second-hop retrieval</td><td>Oracle +0.0006 only</td></tr>
+<tr><td>Outer-band re-scoring (p outside [0.02, 0.98])</td><td>On a manual sample, ≥ 6 of 12 French removals were true matches → rejected</td></tr>
+<tr><td>Cross-encoder rescue of rejected pairs</td><td>+0.00019</td></tr>
+<tr><td>Second band cross-encoder pair (A3/B3, other seed)</td><td>+0.00038, below the keep rule</td></tr>
+<tr><td>Twin-trained cross-encoders (synthetic same-city namesakes)</td><td>True pairs below −4 became 15× more frequent → worse for vetoing</td></tr>
+<tr><td>Global street-consistency rule</td><td>98.9% of low-street-similarity accepted train pairs are true → would drop true matches</td></tr>
+<tr><td>CE-veto cutoff −3 / −5</td><td>Leaderboard 0.9804 / 0.9804 vs 0.9805 at −4</td></tr>
+</table></div></div></details>
+
+<details><summary>B · Reproduce (summary of the README)</summary><div class="body">
+<pre><code>pip install -r requirements.txt                 # pinned versions
+source scripts/env.sh                           # thread limits, offline model loading
+pytest tests/ -q
+python -m src.normalization train &amp;&amp; python -m src.normalization test
+python -m src.folds
+python -m src.embed train test
+python -m src.dense_block train test &amp;&amp; python -m src.dense_block train test --nonlatin
+python -m src.target_comp train test
+# train side (300K S1): block → block_extra → features → stage-1 train → CE train/score → band model
+# test side: bash scripts/run_sub1x.sh → band → CE score → band apply → veto → exclusive → ceveto
+# final band model on 3× data:
+bash scripts/run_band_expand.sh e5xband2tN
+python3 utils/validate_submission.py --matching output/matching_results.tsv \
+    --candidate output/candidate_pairs.tsv --test-dir dataset/test   # must print PASS</code></pre>
+</div></details>
+
+<details><summary>C · Glossary</summary><div class="body">
+<dl class="kv">
+<dt>S1 / S2 / S3</dt><dd>Reference source / two noisy sources.</dd>
+<dt>Blocking</dt><dd>Retrieving a small candidate set per S1 so that not every pair must be scored.</dd>
+<dt>Oracle F<sub>0.5</sub></dt><dd>The score a perfect classifier would reach on the candidate set: the retrieval ceiling.</dd>
+<dt>Uncertain band</dt><dd>Pairs with stage-1 probability in [0.02, 0.98], re-judged by the heavy models.</dd>
+<dt>Cross-encoder</dt><dd>A transformer that reads both records together and outputs a match logit.</dd>
+<dt>Cross-fitting</dt><dd>Training a model on some folds and scoring only the other folds, so every score is out-of-sample.</dd>
+<dt>Keep rule</dt><dd>Keep a change only if the out-of-fold gain exceeds 2× the fold std with the same sign in ≥ 4 of 5 folds.</dd>
+</dl></div></details>
+</section>
+
+<footer>Team DeBerta · Amazon ML Challenge 2026 — Business Entity Resolution. All figures come from local validation, the experiment log or leaderboard feedback; estimates are labelled.</footer>
+</main>
+
+<script>
+(function(){
+  // F0.5 calculator
+  var tp=document.getElementById('cTP'),fp=document.getElementById('cFP'),fn=document.getElementById('cFN'),out=document.getElementById('cOut'),note=document.getElementById('cNote');
+  function calc(){
+    var a=Math.max(0,+tp.value||0),b=Math.max(0,+fp.value||0),c=Math.max(0,+fn.value||0),s,msg='';
+    if(a===0&&b===0&&c===0){s=1;msg='True singleton, predicted empty: perfect.';}
+    else if(a===0){s=0;msg=(c===0?'Singleton with a false match: the whole entity scores 0.':'No correct match: the entity scores 0.');}
+    else{var P=a/(a+b),R=a/(a+c);s=1.25*P*R/(0.25*P+R);msg='Precision '+P.toFixed(3)+' · Recall '+R.toFixed(3);}
+    out.textContent=s.toFixed(3);note.textContent=msg;
+  }
+  [tp,fp,fn].forEach(function(e){e.addEventListener('input',calc);});calc();
+
+  // stepper
+  var panes=[].slice.call(document.querySelectorAll('#stepper .pane')),track=document.getElementById('track'),i=0;
+  panes.forEach(function(p,k){var b=document.createElement('button');b.textContent=p.dataset.t;b.onclick=function(){show(k);};track.appendChild(b);});
+  var btns=[].slice.call(track.children),prev=document.getElementById('prevBtn'),next=document.getElementById('nextBtn'),lbl=document.getElementById('stepLbl');
+  function show(k){i=k;panes.forEach(function(p,j){p.classList.toggle('on',j===k);});
+    btns.forEach(function(b,j){b.classList.toggle('on',j===k);b.classList.toggle('done',j<k);});
+    prev.disabled=k===0;next.disabled=k===panes.length-1;lbl.textContent='Step '+(k+1)+' of '+panes.length;}
+  prev.onclick=function(){if(i>0)show(i-1);};next.onclick=function(){if(i<panes.length-1)show(i+1);};show(0);
+
+  // sidebar toggle + scrollspy
+  var sb=document.getElementById('sidebar'),mb=document.getElementById('menuBtn');
+  mb.onclick=function(){sb.classList.toggle('open');};
+  var links=[].slice.call(document.querySelectorAll('#toc a'));
+  links.forEach(function(a){a.addEventListener('click',function(){
+    sb.classList.remove('open');
+    var t=document.querySelector(a.getAttribute('href'));
+    if(t&&t.tagName==='DETAILS')t.open=true;
+  });});
+  var targets=links.map(function(a){return document.querySelector(a.getAttribute('href'));});
+  function spy(){var y=window.scrollY+80,best=0;targets.forEach(function(t,k){if(t&&t.getBoundingClientRect().top+window.scrollY<=y)best=k;});
+    links.forEach(function(a,k){a.classList.toggle('active',k===best);});}
+  window.addEventListener('scroll',spy,{passive:true});spy();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+exp: E5XBAND23
+stage1_exp: e5x
+band:
+- 0.02
+- 0.98
+ce2: true
+ce3: true
+sib2: false
+tc: false
+cols:
+- name_ratio
+- name_ratio_ascii
+- name_token_sort_ratio
+- name_token_set_ratio
+- name_partial_ratio
+- name_jaro_winkler
+- name_core_ratio
+- name_core_exact
+- name_token_jaccard
+- name_idf_overlap
+- max_idf_unshared_token
+- addr_ratio
+- addr_token_set_ratio
+- addr_partial_ratio
+- addr_token_jaccard
+- addr_idf_overlap
+- housenum_state
+- postcode_state
+- numeric_jaccard
+- name_tokens_in_other_addr
+- other_name_tokens_in_s1_addr
+- emb_name_cos
+- emb_addr_cos
+- name_missing_s1
+- name_missing_other
+- addr_missing_s1
+- addr_missing_other
+- name_len_ratio
+- addr_len_ratio
+- cross_script
+- target_is_s2
+- country_agree
+- country_missing
+- ch_c1
+- ch_c2
+- ch_c3
+- ch_c4
+- ch_c5
+- ch_c6
+- rank_c2
+- score_c2
+- rank_c3
+- score_c3
+- rank_c4
+- rank_c5
+- score_c5
+- rank_c6
+- score_c6
+- n_channels
+- gap_to_best_same_source
+- candidates_for_s1
+- chain_density
+- ch_c1b
+- ch_c6x
+- ch_c7
+- is_extra
+- rank_c6x
+- score_c6x
+- rank_c7
+- score_c7
+- logit_p1
+- ce_ab
+- ce_ab2
+- ce_ab3
+- n_conf_s1
+- n_conf_src
+- max_other_p1
+- max_other_p1_src
+- rank_p1_s1
+- n_cands_s1
+t1: 0.65
+t2: 0.75
+tuned_on:
+  macro_f0_5: 0.982691
+  fold_std: 0.000161
+  per_fold:
+    '0': 0.982473
+    '1': 0.982674
+    '2': 0.982928
+    '3': 0.982678
+    '4': 0.982698

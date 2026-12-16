@@ -1,0 +1,13 @@
+pandas==3.0.6
+numpy==2.5.3
+scikit-learn==1.9.1
+pyarrow==25.0.1
+pytest==9.1.1
+sparse_dot_topn==1.2.0
+rapidfuzz==3.14.6
+# E4: LightGBM is the STRATEGY.md sec.5 primary pair model. MIT licensed, no
+# pretrained weights, so it clears CLAUDE.md sec.4 (models must be MIT/Apache-2.0
+# and <= 8B params) with nothing to verify beyond the license itself.
+lightgbm==4.7.0
+# E4: reads/writes config/decision.yaml (CONTRACTS.md sec.7).
+PyYAML==6.0.3

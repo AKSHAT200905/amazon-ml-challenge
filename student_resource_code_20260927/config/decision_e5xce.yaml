@@ -1,0 +1,18 @@
+exp: E5XCE
+stage1_exp: e5x
+band:
+- 0.02
+- 0.98
+t1: 0.725
+t2: 0.725
+blend_coef:
+- 0.6445350055022433
+- 0.352351141619781
+blend_intercept: -0.6219328982694027
+gate_enabled: false
+exclusivity_enabled: false
+tuned_on:
+  oof_file: cache/train/oof_e5xce.parquet
+  macro_f0_5: 0.975025
+  fold_std: 0.000249
+  keep_rule_vs_stage1: PASS

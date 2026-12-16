@@ -1,0 +1,12 @@
+exp: E4
+t1: 0.375
+t2: 0.55
+gate_enabled: false
+g: null
+exclusivity_enabled: false
+block_run: c1
+tuned_on:
+  sample_n: 300000
+  n_eval_s1: 300000
+  oof_file: cache/train/oof_e4.parquet
+  macro_f0_5: 0.656651
