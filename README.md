@@ -15,7 +15,7 @@ Team DeBerta's solution for the **Amazon ML Challenge 2026**: given business rec
 - **Countries:** training data covers the US and India. The test set adds **France**, which never appears in training.
 - **Name noise:** typos, digit-for-letter swaps (`5urya`), legal-suffix variants (`Pvt Ltd`, `L.L.C.`, `SARL`), DBA names, domain-style names, and Indian names written in Devanagari, Bengali, Tamil and other scripts.
 - **Address noise:** abbreviations, reordering, landmarks (`Near SBI ATM`), missing PIN codes and truncated addresses.
-- **Metric:** macro F0.5, which weights precision above recall.
+- **Metric:** macro F0.5, which weights precision above recall
 
 ## Approach
 
